@@ -1,15 +1,23 @@
-"""tests for choosing which streams to reconcile; they run in the container on postgresql."""
+"""tests for the reconciliation from the command line; they run in the container on postgresql."""
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import pytest
 
 import reconcile
 import reconcile_topic
+from baseline_poller import run_once
 from kloudkart.db import connect
+from kloudkart.settings import load_settings
 from kloudkart.sink import write_batch
 from reconcile import chosen_streams
+from tests.feed_files import write_feed_file
 from tests.stage_rows import stage_row
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = [pytest.mark.container, pytest.mark.usefixtures("test_schema")]
 
@@ -44,3 +52,38 @@ def test_each_tool_refuses_the_other_source(
     err = capsys.readouterr().err
     assert "reconcile_topic.py" in err
     assert "set STREAM_NAME to a topic stream" in err
+
+
+def land_one_written_file(landing: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """land one file and write it with the plain python poller, into the test schema.
+
+    called from the test body, so test_schema is always in place first.
+    """
+    monkeypatch.setenv("LANDING_DIR", str(landing))
+    monkeypatch.setenv("STREAM_NAME", "poller_test")
+    write_feed_file(landing, "events_000001_a.csv", 2)
+    run_once(load_settings())
+
+
+def test_balanced_until_a_new_file_lands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """every line accounted for says balanced; a file not yet read is named, with exit 1."""
+    land_one_written_file(tmp_path, monkeypatch)
+    assert reconcile.main(["--all"]) == 0
+    assert capsys.readouterr().out.endswith("balanced\n")
+    write_feed_file(tmp_path, "events_000002_b.csv", 1, first=10)
+    assert reconcile.main(["--all"]) == 1
+    out = capsys.readouterr().out
+    assert "1 landed file(s) not processed yet, first events_000002_b.csv" in out
+
+
+def test_a_scoreboard_changed_by_hand_is_caught(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """a scoreboard cell that no longer matches a recount of the events is reported."""
+    land_one_written_file(tmp_path, monkeypatch)
+    with connect() as conn:
+        conn.execute("UPDATE scoreboard_v3 SET view_count = view_count + 1")
+    assert reconcile.main(["--all"]) == 1
+    assert "1 scoreboard_v3 cell(s) differ from a recount of events" in capsys.readouterr().out

@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
+from kloudkart.checkpoint import last_planned_batch
 from kloudkart.clean import as_text, clean_lines
 from kloudkart.db import connect, create_tables
 from kloudkart.schema import SPARK_FILE_GLOB
@@ -37,13 +38,6 @@ STOP_CHECK_SECONDS = 1
 LAST_CLAIMED_BATCH = """
 SELECT coalesce(max(batch_id), -1) FROM processed_batches WHERE stream_name = %(stream)s
 """
-
-
-def last_planned_batch(checkpoint_path: Path) -> int:
-    """the highest batch number the checkpoint has planned, or -1 when it has none."""
-    offsets = checkpoint_path / "offsets"
-    numbers = [int(path.name) for path in offsets.glob("[0-9]*") if path.name.isdigit()]
-    return max(numbers, default=-1)
 
 
 def refuse_stale_checkpoint(settings: Settings) -> None:

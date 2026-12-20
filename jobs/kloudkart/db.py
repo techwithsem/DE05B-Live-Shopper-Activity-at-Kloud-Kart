@@ -12,6 +12,9 @@ if TYPE_CHECKING:
 
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 
+# every job's connections carry this name, so postgresql's activity view can tell them apart
+APPLICATION_NAME = "kloudkart"
+
 
 def connect() -> psycopg.Connection[TupleRow]:
     """open a connection; psycopg reads PGHOST, PGUSER, PGPASSWORD and the rest by itself.
@@ -21,7 +24,7 @@ def connect() -> psycopg.Connection[TupleRow]:
     Returns:
         an open connection; use it in a with block so it commits and closes.
     """
-    return psycopg.connect(application_name="kloudkart")
+    return psycopg.connect(application_name=APPLICATION_NAME)
 
 
 def create_tables() -> None:

@@ -3,9 +3,18 @@
 from __future__ import annotations
 
 import os
+import smtplib
+import time
 from typing import TYPE_CHECKING
+from unittest.mock import MagicMock
 
-from freshness_alert import AlertState, step, waiting_files
+import pytest
+
+import freshness_alert
+from freshness_alert import AlertState, landing_time, step, waiting_files
+from tests.feed_files import write_feed_file
+from tests.loops import LoopStoppedError, sleep_then_stop
+from tests.stage_rows import STREAM
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -53,3 +62,38 @@ def test_only_files_not_yet_loaded_count(tmp_path: Path) -> None:
         path.write_text("x\n", encoding="utf-8")
         os.utime(path, (landed, landed))
     assert waiting_files(tmp_path, {"events_000001_x.csv"}) == [200.0]
+
+
+def test_a_file_archived_after_the_listing_is_done_not_an_error(tmp_path: Path) -> None:
+    """spark can move a file between the listing and the check; it is done, not waiting."""
+    path = tmp_path / "events_000001_x.csv"
+    path.write_text("x\n", encoding="utf-8")
+    os.utime(path, (100.0, 100.0))
+    assert landing_time(path) == pytest.approx(100.0)
+    path.rename(tmp_path / "moved.csv")
+    assert landing_time(path) is None
+
+
+@pytest.mark.container
+@pytest.mark.usefixtures("test_schema")
+def test_the_loop_sends_one_email_for_a_stale_feed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """a file waiting 100 s fires on the second check, with one email; the third sends none."""
+    monkeypatch.setenv("LANDING_DIR", str(tmp_path))
+    monkeypatch.setenv("STREAM_NAME", STREAM)
+    waiting = write_feed_file(tmp_path, "events_000001_x.csv", 1)
+    landed = time.time() - 100
+    os.utime(waiting, (landed, landed))
+    smtp = MagicMock()
+    monkeypatch.setattr(smtplib, "SMTP", smtp)
+    pauses: list[float] = []
+    monkeypatch.setattr(freshness_alert, "sleep", sleep_then_stop(3, pauses))
+    with pytest.raises(LoopStoppedError):
+        freshness_alert.main()
+    assert pauses == [10, 10, 10]
+    smtp.assert_called_once_with("mailpit", 1025, timeout=10)
+    sent = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
+    assert sent["Subject"].startswith("[FIRING] live shopper data is ")
+    assert sent["Subject"].endswith(f" s behind ({STREAM})")
+    assert "docs/runbook.md" in sent.get_content()

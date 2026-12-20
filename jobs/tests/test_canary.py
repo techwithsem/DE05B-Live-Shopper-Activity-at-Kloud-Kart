@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from typing import TYPE_CHECKING
 
 import pytest
@@ -34,3 +36,42 @@ def test_waits_until_the_file_is_recorded(monkeypatch: pytest.MonkeyPatch) -> No
     assert seconds is not None
     assert seconds < 0.3
     assert canary.wait_until_queryable(STREAM, "canary_never.csv") is None
+
+
+def record_the_canary_when_it_lands(landing: Path) -> None:
+    """stand in for the job: record the first canary file as soon as it appears."""
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        names = [path.name for path in landing.glob("canary_*.csv")]
+        if names:
+            write_batch([stage_row(file_name=names[0], is_header="true")], 0, STREAM)
+            return
+        time.sleep(0.05)
+
+
+@pytest.mark.container
+@pytest.mark.usefixtures("test_schema")
+def test_the_command_reports_the_time_to_queryable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """the canary is dropped, the stand-in job records it, and the time is printed."""
+    monkeypatch.setenv("LANDING_DIR", str(tmp_path))
+    monkeypatch.setenv("STREAM_NAME", STREAM)
+    job = threading.Thread(target=record_the_canary_when_it_lands, args=(tmp_path,), daemon=True)
+    job.start()
+    assert canary.main() == 0
+    job.join(timeout=5)
+    assert "queryable after" in capsys.readouterr().out
+
+
+@pytest.mark.container
+@pytest.mark.usefixtures("test_schema")
+def test_the_command_gives_up_when_no_job_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """with no job to record the canary, it says so and exits with 1."""
+    monkeypatch.setenv("LANDING_DIR", str(tmp_path))
+    monkeypatch.setenv("STREAM_NAME", STREAM)
+    monkeypatch.setattr(canary, "GIVE_UP_SECONDS", 0.3)
+    assert canary.main() == 1
+    assert "not queryable after 0.3 s" in capsys.readouterr().out

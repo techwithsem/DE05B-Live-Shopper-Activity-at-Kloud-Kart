@@ -12,8 +12,8 @@ run it in its own container, with its own stream name:
 from __future__ import annotations
 
 import logging
-import time
 from datetime import datetime, timezone
+from time import monotonic, sleep
 from typing import TYPE_CHECKING
 
 from kloudkart.clean_rows import clean_line
@@ -85,11 +85,11 @@ def main() -> None:
     create_tables()
     LOG.info("poller %s watching %s", settings.stream_name, settings.landing_dir)
     while True:
-        started = time.monotonic()
+        started = monotonic()
         written = run_once(settings)
         # a full round means more files may be waiting, so go again without resting
         if written < settings.max_files_per_trigger:
-            time.sleep(max(0.0, settings.trigger_seconds - (time.monotonic() - started)))
+            sleep(max(0.0, settings.trigger_seconds - (monotonic() - started)))
 
 
 if __name__ == "__main__":

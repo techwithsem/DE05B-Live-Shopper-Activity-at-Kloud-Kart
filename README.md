@@ -141,6 +141,7 @@ The topic stream's stop file is
 | `jobs/freshness_alert.py` | emails on-call when a landed file waits over 30 s; runs as the `freshness_alert` service (`--profile alerts`, defined in `docker-compose.override.yml`) |
 | `jobs/rebuild_scoreboard.py` | recounts a scoreboard table from events in one transaction (drill 2) |
 | `jobs/baseline_poller.py` | the plain-Python design without Spark, for the load test (ADR 01) |
+| `jobs/drill.py <earliest s> <latest s>` | drill 1 without warning: kills the job in the middle of a batch at a random moment it keeps secret; run it detached (`docker compose exec -d spark python3 /opt/kloudkart/jobs/drill.py 120 420`) |
 | `python tools/load_test.py <stream> <container> <rate> <minutes> [--flash-sale]` | one load-test step: rate achieved, latency, CPU and memory |
 
 ## Checks and tests
@@ -166,9 +167,10 @@ MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -T -e HOME=/tmp spark bash 
    cd /opt/kloudkart/jobs && python3 -m pytest -q -p no:cacheprovider tests'
 ```
 
-Last run: 124 passed in the container (statement coverage 87% of the application code,
-92% counting the tests), 65 passed on the host (64 more skip there: they need Spark or the
-database).
+Last run (20 Dec 2026, 20:41 UTC): 155 passed in the container, with statement coverage of
+97% of the application code; 80 passed on the host, where 80 more skip because they need
+Spark or the database. Every test starts pointed at a schema that does not exist, until its
+own scratch schema takes over, so no test can write into the live tables.
 
 A clean copy cloned from GitHub was also run end to end: build, tests, a live feed, a
 re-upload, and a balanced reconciliation each time. See
@@ -185,6 +187,7 @@ jobs/                     mounted into the Spark container as /opt/kloudkart/job
 ├── canary.py             independent latency check
 ├── freshness_alert.py    the freshness alert
 ├── rebuild_scoreboard.py drill 2: recount a scoreboard from events
+├── drill.py              drill 1 without warning: a kill at a secret moment
 ├── baseline_poller.py    the simpler design, without Spark
 ├── explore_feed.py       raw feed profile
 ├── three_sinks.py        the three-sink comparison behind ADR 02

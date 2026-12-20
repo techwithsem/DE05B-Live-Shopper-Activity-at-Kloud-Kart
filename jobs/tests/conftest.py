@@ -36,6 +36,17 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             item.add_marker(skip)
 
 
+@pytest.fixture(autouse=True)
+def no_live_tables(monkeypatch: pytest.MonkeyPatch) -> None:
+    """point every connection at a schema that does not exist, until test_schema takes over.
+
+    a test or fixture that reaches the database before test_schema is set up then fails
+    loudly instead of writing into the live tables. on 20 dec 2026 a fixture that ran before
+    test_schema wrote one test file into the live tables (docs/postmortem.md).
+    """
+    monkeypatch.setenv("PGOPTIONS", "-c search_path=no_test_schema_yet")
+
+
 @pytest.fixture(scope="session")
 def spark() -> SparkSession:
     """one small local spark session in utc, shared by every spark test."""

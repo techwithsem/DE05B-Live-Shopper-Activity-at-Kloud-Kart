@@ -17,9 +17,9 @@ from __future__ import annotations
 import logging
 import os
 import smtplib
-import time
 from dataclasses import dataclass, replace
 from email.message import EmailMessage
+from time import sleep, time
 from typing import TYPE_CHECKING
 
 from kloudkart.db import connect
@@ -63,10 +63,28 @@ def step(state: AlertState, lag: float, now: float) -> tuple[AlertState, str | N
     return replace(state, in_a_row=in_a_row), None
 
 
+def landing_time(path: Path) -> float | None:
+    """when the file landed, or none if it was moved to the archive after the folder was listed.
+
+    spark archives a batch's files only after the batch is in the tables, so a file that has
+    just gone is done, not waiting. the unannounced drill on 20 dec 2026 found this: while the
+    job caught up, a file was archived between the listing and this check, and the alert
+    crashed (docs/postmortem.md).
+
+    Returns:
+        the file's modification time, or none when it is no longer in the folder.
+    """
+    try:
+        return path.stat().st_mtime
+    except FileNotFoundError:
+        return None
+
+
 def waiting_files(landing_dir: Path, done: set[str]) -> list[float]:
     """landing times of files in the folder that are not in the tables yet."""
     paths = [path for pattern in FILE_PATTERNS for path in landing_dir.glob(pattern)]
-    return [path.stat().st_mtime for path in paths if path.name not in done]
+    landed = [landing_time(path) for path in paths if path.name not in done]
+    return [when for when in landed if when is not None]
 
 
 def measure_lag(landing_dir: Path, stream: str) -> float:
@@ -74,7 +92,7 @@ def measure_lag(landing_dir: Path, stream: str) -> float:
     with connect() as conn:
         done = {str(row[0]) for row in conn.execute(PROCESSED_FILES, {"stream": stream})}
     landed = waiting_files(landing_dir, done)
-    return max(0.0, time.time() - min(landed)) if landed else 0.0
+    return max(0.0, time() - min(landed)) if landed else 0.0
 
 
 def send(subject: str, lag: float, stream: str) -> None:
@@ -101,12 +119,12 @@ def main() -> None:
     state = AlertState()
     while True:
         lag = measure_lag(settings.landing_dir, settings.stream_name)
-        state, subject = step(state, lag, time.time())
+        state, subject = step(state, lag, time())
         LOG.info("lag %.1f s, firing %s", lag, state.firing)
         if subject:
             send(subject, lag, settings.stream_name)
             LOG.warning("sent %s email, lag %.1f s", subject, lag)
-        time.sleep(CHECK_EVERY_SECONDS)
+        sleep(CHECK_EVERY_SECONDS)
 
 
 if __name__ == "__main__":

@@ -38,6 +38,8 @@ ignore = [
 "tools/tests/**" = ["S101", "PLR2004", "INP001"]
 "jobs/*.py" = ["INP001"]
 "tools/*.py" = ["INP001"]
+# the one autouse fixture is the safety net that keeps every test off the live tables
+"jobs/tests/conftest.py" = ["pytest-fixture-autouse"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -57,6 +59,10 @@ fail-under = 10.0
 
 [tool.pylint.format]
 max-line-length = 100
+
+[tool.pylint.typecheck]
+# the jobs run on linux; pylint runs on windows, whose signal module has no sigkill
+generated-members = ["signal.SIGKILL"]
 
 [tool.pylint.design]
 max-args = 5

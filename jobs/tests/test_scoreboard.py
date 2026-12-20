@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from psycopg import sql
 
+import rebuild_scoreboard
 from kloudkart.db import connect
 from kloudkart.scoreboard import DEFAULT_TABLE, differences, totals
 from kloudkart.sink import write_batch
@@ -88,3 +89,18 @@ def test_rebuild_fills_a_new_table() -> None:
         conn.execute(sql.SQL("CREATE TABLE scoreboard_next (LIKE {} INCLUDING ALL)").format(LIVE))
     assert rebuild("scoreboard_next") == (3, (1, 1, 2, 2))
     assert differing_cells("scoreboard_next") == 0
+
+
+def test_the_command_rebuilds_the_live_table_and_says_what_it_holds(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """run as a command, it puts the live table right and prints its totals."""
+    write_batch([stage_row()], 0, STREAM)
+    with connect() as conn:
+        conn.execute(sql.SQL("UPDATE {} SET purchase_count = 99").format(LIVE))
+    assert rebuild_scoreboard.main() == 0
+    assert capsys.readouterr().out == (
+        "rebuilt scoreboard_v3 from events: 1 rows; "
+        "view_count 0, cart_add_count 0, purchase_count 1, units_purchased 1\n"
+    )
+    assert differing_cells(DEFAULT_TABLE) == 0

@@ -6,10 +6,12 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+import baseline_poller
 from baseline_poller import database_state, landed_files, run_once
 from kloudkart.db import connect
 from kloudkart.settings import Settings
 from tests.feed_files import write_feed_file
+from tests.loops import LoopStoppedError, sleep_then_stop
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -63,3 +65,18 @@ def test_a_round_takes_at_most_the_file_limit(tmp_path: Path) -> None:
     settings = poller_settings(tmp_path, max_files=2)
     assert run_once(settings) == 2
     assert run_once(settings) == 1
+
+
+def test_the_loop_writes_the_waiting_file_then_rests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """a round writes what is waiting; with nothing more to do, it rests until the trigger."""
+    write_feed_file(tmp_path, "events_000001_a.csv", 2)
+    monkeypatch.setenv("LANDING_DIR", str(tmp_path))
+    monkeypatch.setenv("STREAM_NAME", STREAM)
+    pauses: list[float] = []
+    monkeypatch.setattr(baseline_poller, "sleep", sleep_then_stop(1, pauses))
+    with pytest.raises(LoopStoppedError):
+        baseline_poller.main()
+    assert database_state(STREAM) == ({"events_000001_a.csv"}, 1)
+    assert 0 <= pauses[0] <= 5

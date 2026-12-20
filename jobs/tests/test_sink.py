@@ -87,6 +87,32 @@ def test_a_reupload_of_a_resent_copy_adds_nothing() -> None:
     assert totals() == (2, 2, 2)
 
 
+def test_an_exact_copy_of_a_resent_copy_is_quarantined_too() -> None:
+    """a row, its exact copy and a re-sent twin in one file: the copy follows its row.
+
+    found live in batch 456 (file events_000961): the re-sent rule kept the twin and
+    quarantined the row, and the row's exact copy was left with no outcome.
+    """
+    write_batch(
+        [stage_row(row_hash="content-8"), stage_row(event_id="e-2", row_hash="content-9")],
+        0,
+        STREAM,
+    )
+    later = "events_000961_x.csv"
+    write_batch(
+        [
+            stage_row(file_name=later, event_id="e-2", row_hash="content-1"),
+            stage_row(file_name=later, event_id="e-1", row_hash="content-1"),
+            stage_row(file_name=later, event_id="e-1", row_hash="content-1"),
+        ],
+        1,
+        STREAM,
+    )
+    assert totals() == (3, 3, 2)
+    reasons = scalar(b"SELECT array_agg(DISTINCT reason) FROM quarantine")
+    assert reasons == ["resent_copy"]
+
+
 def test_same_content_under_fresh_ids_is_kept() -> None:
     """two genuine events can say the same thing, such as two views in one second."""
     write_batch([stage_row(), stage_row(event_id="e-2")], 0, STREAM)

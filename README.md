@@ -24,6 +24,11 @@ foreachBatch → one PostgreSQL transaction per micro-batch
 
 Processed files are moved to `landing/_archive/`, never deleted: the feed is evidence.
 
+Measured on a laptop (Intel i5-8265U), with the Spark container pinned to 2 CPUs and 4 GB:
+on today's normal feed a file's rows are queryable after a median of 3.3 s, a 95th
+percentile of 5.5 s and a worst of 8.1 s (200 live files, 0 over the 30-second target).
+Details in [docs/latency_report.md](docs/latency_report.md).
+
 ## Tables
 
 | Table | What it holds | Key |
@@ -34,14 +39,17 @@ Processed files are moved to `landing/_archive/`, never deleted: the feed is evi
 | `processed_batches` | one row per applied micro-batch | `(stream_name, batch_id)` |
 | `processed_files` | per file: lines, headers, written, duplicates, quarantined, commit time | `(stream_name, file_name)` |
 
-The tables are created by the job on start-up from [jobs/sql/001_tables.sql](jobs/sql/001_tables.sql).
+The job creates the tables and the `cart_to_purchase_live` view on start-up, from every file
+in [jobs/sql/](jobs/sql/) except `002_queries.sql` (ready-made queries for Nana's analyst).
 
 ## Run it
 
 You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, from this folder.
 
 1. Copy the example settings and set **one** strong password in both `POSTGRES_PASSWORD`
-   and `PGPASSWORD`. Add `COHORT=<your cohort>`. `.env` is never committed.
+   and `PGPASSWORD`. Add `COHORT=<your cohort>`, and set `CHECKPOINT_DIR=spark_checkpoints`
+   so the checkpoint lives on a Docker volume (ADR 0005: on the OneDrive folder a restart
+   took 98 s, on the volume 16 to 20 s). `.env` is never committed.
 
    ```powershell
    Copy-Item "resources Module 05/resources Module 5B/.env.example" .env
@@ -57,12 +65,20 @@ You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, f
 3. Start the streaming job. It keeps running until stopped:
 
    ```powershell
-   docker compose exec spark spark-submit /opt/kloudkart/jobs/stream_events.py
+   docker compose exec spark spark-submit --master "local[2]" /opt/kloudkart/jobs/stream_events.py
    ```
 
-   Settings are environment variables, passed with `-e`: `STREAM_NAME` (default
-   `events_v1`), `TRIGGER_SECONDS` (5), `MAX_FILES_PER_TRIGGER` (50),
-   `LATE_AFTER_MINUTES` (30).
+   `local[2]` matches the container's 2 CPUs. Settings are environment variables, passed
+   with `-e`: `STREAM_NAME` (default `events_v1`), `SCOREBOARD_TABLE` (`scoreboard`),
+   `TRIGGER_SECONDS` (5), `MAX_FILES_PER_TRIGGER` (50), `LATE_AFTER_MINUTES` (30).
+
+   To stop it cleanly between two batches:
+
+   ```powershell
+   docker compose exec spark touch /opt/kloudkart/checkpoints/events_v1.stop
+   ```
+
+   Starting, stopping, checking and recovering are in [docs/runbook.md](docs/runbook.md).
 
 4. Start the feed in a second terminal:
 
@@ -84,6 +100,11 @@ You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, f
 | `python jobs/explore_feed.py landing` | profiles the raw feed as text (no Spark needed) |
 | `jobs/reconcile.py <stream>` | files on disk against the tables, and the scoreboard against a recount; prints `balanced` or every difference |
 | `jobs/latency.py <stream> [since] [until]` | landed-to-queryable time per file: median, 95th percentile, worst |
+| `jobs/canary.py` | drops a header-only file and times it to queryable; adds no event |
+| `jobs/freshness_alert.py` | emails on-call when a landed file waits over 30 s (run in its own container, with `--profile alerts` for Mailpit) |
+| `jobs/rebuild_scoreboard.py` | recounts a scoreboard table from events in one transaction (drill 2) |
+| `jobs/baseline_poller.py` | the plain-Python design without Spark, for the load test (ADR 0001) |
+| `tools/load_test.sh <stream> <container> <rate> <minutes> [--flash-sale]` | one load-test step: rate achieved, latency, CPU and memory |
 
 ## Checks and tests
 
@@ -96,12 +117,16 @@ python -m venv .venv
 ```
 
 The hooks run ruff (all rule sets), pylint (10/10), mypy (strict), bandit, vulture, xenon,
-sqlfluff, detect-secrets and the host tests. The Spark and database tests run in the
-container:
+sqlfluff, detect-secrets and the host tests. The Spark and database tests run in a
+throwaway container from the same image (Git Bash shown; it needs `MSYS_NO_PATHCONV=1`):
 
-```powershell
-docker compose exec spark python3 -m pytest /opt/kloudkart/jobs/tests
+```bash
+MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -T -e HOME=/tmp spark bash -c \
+  'pip install -q --user pytest; export PYTHONPATH=/opt/spark/python:$(ls /opt/spark/python/lib/py4j-*.zip):$PYTHONPATH;
+   cd /opt/kloudkart/jobs && python3 -m pytest -q -p no:cacheprovider tests'
 ```
+
+Last run: 98 passed in the container, 52 passed on the host.
 
 ## Project layout
 
@@ -110,11 +135,16 @@ jobs/                     mounted into the Spark container as /opt/kloudkart/job
 ├── stream_events.py      the streaming job
 ├── reconcile.py          top-to-bottom reconciliation
 ├── latency.py            landed-to-queryable report
+├── canary.py             independent latency check
+├── freshness_alert.py    the freshness alert
+├── rebuild_scoreboard.py drill 2: recount a scoreboard from events
+├── baseline_poller.py    the simpler design, without Spark
 ├── explore_feed.py       raw feed profile
-├── kloudkart/            shared code: settings, feed shape, cleaning, database, batch writer
-├── sql/                  table definitions
+├── kloudkart/            shared code: settings, feed shape, cleaning, scoreboard rule, database, batch writer
+├── sql/                  tables, the cart-to-purchase view, Nana's queries
 └── tests/
-docs/                     findings, decisions and reports
+tools/load_test.sh        one load-test step
+docs/                     findings, decisions (ADRs), runbook, reports and evidence
 docker-compose.yml        the course's file, with two paths pointed at the resources folder
 ```
 

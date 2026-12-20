@@ -125,6 +125,22 @@ FROM members
 WHERE stage.stage_id = members.stage_id AND members.stage_id NOT IN (SELECT stage_id FROM keepers)
 """
 
+# an exact copy waiting behind a row that was just quarantined as a re-sent copy is that
+# same re-sent copy, so it gets the same outcome (found live in batch 456, data findings)
+MARK_COPIES_OF_RESENT = """
+UPDATE stage
+SET outcome = 'quarantined', reason = 'resent_copy'
+WHERE
+    outcome = 'repeat'
+    AND EXISTS (
+        SELECT 1 FROM stage AS q
+        WHERE
+            q.reason = 'resent_copy'
+            AND q.event_id = stage.event_id
+            AND q.row_hash = stage.row_hash
+    )
+"""
+
 # the key decides: only events postgresql has never seen come back from returning
 INSERT_EVENTS = """
 WITH new_events AS (
@@ -228,6 +244,7 @@ def _sort_rows(cur: Cursor[TupleRow], params: dict[str, object]) -> None:
     cur.execute(MARK_REJECTED)
     cur.execute(MARK_REPEATS)
     cur.execute(MARK_RESENT)
+    cur.execute(MARK_COPIES_OF_RESENT)
     cur.execute(INSERT_EVENTS, params)
     cur.execute(MARK_DUPLICATES)
     unsorted = cur.execute(COUNT_UNSORTED).fetchone()

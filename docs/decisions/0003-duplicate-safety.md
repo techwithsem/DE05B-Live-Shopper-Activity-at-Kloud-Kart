@@ -38,7 +38,10 @@ Three protections, all inside the batch's one transaction (ADR 0002):
 A re-sent copy (finding 16) is caught by one more rule: inside one file, when rows share
 the same content and at least one of them carries an id already used for other content,
 one row is kept and the others are quarantined as `resent_copy`. The row already stored
-wins, so a re-upload of that file keeps the same row and adds nothing.
+wins, so a re-upload of that file keeps the same row and adds nothing. An exact copy of a
+quarantined row gets the same outcome. That last rule was added after the live feed
+produced the case at 07:38 on 20 Dec: the writer's final check ("every row has an
+outcome") stopped the job instead of guessing, and nothing was stored half-way.
 
 ## Alternatives considered
 

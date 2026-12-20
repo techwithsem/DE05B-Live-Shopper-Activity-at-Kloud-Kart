@@ -1,8 +1,5 @@
 # ADR 06: Swapping the landing folder for a queue (the stretch)
 
-- **Status:** accepted, 20 Dec 2026. The swap is built and proven; the recommendation is
-  **not to make it yet** (see the end).
-- **Decision owner:** the data engineer on the Kloud Kart live feed.
 - **Proof run:** 20 Dec 2026, 18:35 to 18:45 UTC, and a check of the final code at 19:01. Spark container pinned to 2 CPUs and 4 GB
   (1.15 GiB used in a sample taken after the run); one Redpanda v26.2.3 broker speaking the Kafka API (1 CPU,
   1.5 GB, from the course's compose file, `--profile kafka`). Raw records:

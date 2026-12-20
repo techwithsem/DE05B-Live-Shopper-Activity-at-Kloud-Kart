@@ -1,12 +1,5 @@
 # ADR 02: Writing to PostgreSQL: all or nothing, and only once
 
-- **Status:** accepted, 20 Dec 2026. Used by every stream since `events_v1`; live in
-  `events_v3`, and unchanged under the topic stream `kafka_v1` (ADR 06). The key replaces
-  a first version keyed on `event_id` alone, which the data proved wrong before it went live.
-  This ADR merges the earlier "how the job writes" and "duplicate safety" records: they are
-  one decision, made in one transaction.
-- **Decision owner:** the data engineer on the Kloud Kart live feed.
-
 ## Context
 
 Spark has no streaming sink for PostgreSQL, so each micro-batch is written by our own code.

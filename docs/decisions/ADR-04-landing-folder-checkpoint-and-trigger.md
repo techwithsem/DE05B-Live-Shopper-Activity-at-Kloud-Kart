@@ -1,10 +1,5 @@
 # ADR 04: The landing folder, the checkpoint and the trigger, and how a checkpoint is retired
 
-- **Status:** accepted, 20 Dec 2026. Part 1 was decided after measuring both places on the
-  same feed. Part 2 was used in drill 2 on a live feed
-  ([evidence/drill2_live.md](../evidence/drill2_live.md)).
-- **Decision owner:** the data engineer on the Kloud Kart live feed.
-
 This record holds the two decisions about the checkpoint's life: where it lives and how
 often the job runs (part 1), and what happens to it when the scoreboard rule changes
 (part 2).
@@ -89,6 +84,8 @@ leave it.
   data is lost or doubled either way.
 
 ## Part 2: retiring a checkpoint when the scoreboard rule changes (drill 2)
+
+Used in drill 2 on a live feed ([evidence/drill2_live.md](../evidence/drill2_live.md)).
 
 ### Context
 

@@ -1,8 +1,5 @@
 # ADR 01: Is Spark justified at this volume?
 
-- **Status:** decided 20 Dec 2026, from the load test (`docs/load_test.md`).
-- **Decision owner:** the data engineer on the Kloud Kart live feed.
-
 ## My guess before measuring (written first, kept as it was)
 
 Today's feed looks small: one file of 40 to 120 rows every 3 seconds. A plain Python

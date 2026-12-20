@@ -1,8 +1,5 @@
 # ADR 05: The freshness alert
 
-- **Status:** accepted, 20 Dec 2026. Demonstrated firing and clearing (see "Evidence").
-- **Decision owner:** the data engineer on the Kloud Kart live feed.
-
 ## Context
 
 The promise to Nana is that a file's rows can be queried within 30 seconds of the file

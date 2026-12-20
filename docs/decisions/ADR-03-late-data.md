@@ -1,8 +1,5 @@
 # ADR 03: How late events are handled
 
-- **Status:** accepted, 20 Dec 2026.
-- **Decision owner:** the data engineer on the Kloud Kart live feed.
-
 ## Context
 
 An event can land long after it happened: a phone offline on a bus, an app that sends its

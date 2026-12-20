@@ -1,8 +1,10 @@
 """the streaming job: pick up every new feed file and keep postgresql up to date.
 
 run it inside the spark container, where the PG* variables are already set:
-    docker compose exec spark spark-submit /opt/kloudkart/jobs/stream_events.py
+    docker compose exec spark spark-submit --master "local[2]" /opt/kloudkart/jobs/stream_events.py
 settings such as STREAM_NAME or TRIGGER_SECONDS are passed with "docker compose exec -e".
+to stop it cleanly between two batches, create its stop file (docs/runbook.md):
+    docker compose exec spark touch /opt/kloudkart/checkpoints/events_v1.stop
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from kloudkart.clean import as_text, clean_lines
-from kloudkart.db import create_tables
+from kloudkart.db import connect, create_tables
 from kloudkart.schema import SPARK_FILE_GLOB
 from kloudkart.session import start_spark
 from kloudkart.settings import Settings, load_settings
@@ -22,8 +24,45 @@ from kloudkart.sink import STAGE_COLUMN_NAMES, write_batch
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from pathlib import Path
+
+    from pyspark.sql.streaming.query import StreamingQuery
 
 LOG = logging.getLogger("stream_events")
+STOP_CHECK_SECONDS = 1
+
+LAST_CLAIMED_BATCH = """
+SELECT coalesce(max(batch_id), -1) FROM processed_batches WHERE stream_name = %(stream)s
+"""
+
+
+def last_planned_batch(checkpoint_path: Path) -> int:
+    """the highest batch number the checkpoint has planned, or -1 when it has none."""
+    offsets = checkpoint_path / "offsets"
+    numbers = [int(path.name) for path in offsets.glob("[0-9]*") if path.name.isdigit()]
+    return max(numbers, default=-1)
+
+
+def refuse_stale_checkpoint(settings: Settings) -> None:
+    """stop if the database has claimed a batch that the checkpoint never planned.
+
+    spark plans a batch in its checkpoint before the batch can be claimed, so a correct
+    checkpoint is never behind the database. one that is behind was lost, or restored from
+    an old copy: spark would number its batches from there again, the batch claim would take
+    each one for a batch already applied and skip it, and new files would be archived unread.
+    a new stream name starts cleanly instead (docs/runbook.md, drill 2).
+    """
+    planned = last_planned_batch(settings.checkpoint_path)
+    with connect() as conn:
+        row = conn.execute(LAST_CLAIMED_BATCH, {"stream": settings.stream_name}).fetchone()
+    claimed = -1 if row is None else int(row[0])
+    if claimed > planned:
+        msg = (
+            f"stream {settings.stream_name}: the database has claimed batch {claimed}, but the "
+            f"checkpoint at {settings.checkpoint_path} only reaches batch {planned}. use the "
+            "current checkpoint, or start with a new STREAM_NAME as the runbook says"
+        )
+        raise RuntimeError(msg)
 
 
 def read_landing(spark: SparkSession, settings: Settings) -> DataFrame:
@@ -34,12 +73,13 @@ def read_landing(spark: SparkSession, settings: Settings) -> DataFrame:
     """
     return (
         spark.readStream.format("text")
-        .option("pathGlobFilter", SPARK_FILE_GLOB)
         .option("maxFilesPerTrigger", settings.max_files_per_trigger)
         # processed files are moved, never deleted: the feed is evidence
         .option("cleanSource", "archive")
         .option("sourceArchiveDir", str(settings.archive_dir))
-        .load(str(settings.landing_dir))
+        # a file pattern, not the bare folder: spark only accepts an archive inside the
+        # landing folder when the archive cannot match what it watches
+        .load(str(settings.landing_dir / SPARK_FILE_GLOB))
         .select(
             F.col("value").alias("raw_line"),
             F.col("_metadata.file_name").alias("file_name"),
@@ -48,39 +88,59 @@ def read_landing(spark: SparkSession, settings: Settings) -> DataFrame:
     )
 
 
-def batch_writer(stream_name: str) -> Callable[[DataFrame, int], None]:
+def batch_writer(settings: Settings) -> Callable[[DataFrame, int], None]:
     """build the function spark calls once for every micro-batch."""
 
     def write(batch: DataFrame, batch_id: int) -> None:
         """bring the batch to the driver as text and write it in one transaction."""
         rows = [tuple(row) for row in as_text(batch, STAGE_COLUMN_NAMES).collect()]
-        write_batch(rows, batch_id, stream_name)
+        write_batch(rows, batch_id, settings.stream_name, settings.scoreboard_table)
 
     return write
+
+
+def run_until_stopped(query: StreamingQuery, stop_file: Path) -> None:
+    """wait on the stream; once the stop file appears, stop it while no batch is running.
+
+    if a batch starts in the instant between the check and the stop, its transaction rolls
+    back and spark runs it again on the next start, so even that case loses nothing.
+    """
+    while not query.awaitTermination(STOP_CHECK_SECONDS):
+        if stop_file.exists() and not query.status["isTriggerActive"]:
+            LOG.info("stop file found: stopping %s between batches", query.name)
+            query.stop()
+            stop_file.unlink()
+            return
 
 
 def main() -> None:
     """create the tables, then run the stream until it is stopped."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     settings = load_settings()
+    if settings.stop_file.exists():
+        # left over from an earlier stop; keeping it would stop this run at once
+        LOG.info("removing an old stop file, %s", settings.stop_file)
+        settings.stop_file.unlink()
     create_tables()
+    refuse_stale_checkpoint(settings)
     spark = start_spark(f"kloudkart-{settings.stream_name}")
     query = (
         clean_lines(read_landing(spark, settings), settings.late_after_minutes)
         .writeStream.queryName(settings.stream_name)
-        .foreachBatch(batch_writer(settings.stream_name))
+        .foreachBatch(batch_writer(settings))
         .option("checkpointLocation", str(settings.checkpoint_path))
         .trigger(processingTime=f"{settings.trigger_seconds} seconds")
         .start()
     )
     LOG.info(
-        "stream %s started: landing %s, checkpoint %s, a batch every %s s",
+        "stream %s started: landing %s, checkpoint %s, scoreboard %s, a batch every %s s",
         settings.stream_name,
         settings.landing_dir,
         settings.checkpoint_path,
+        settings.scoreboard_table,
         settings.trigger_seconds,
     )
-    query.awaitTermination()
+    run_until_stopped(query, settings.stop_file)
 
 
 if __name__ == "__main__":

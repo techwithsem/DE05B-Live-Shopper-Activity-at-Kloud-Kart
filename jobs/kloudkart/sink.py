@@ -2,8 +2,10 @@
 
 two protections work together (reading chapter 17.1):
 - the batch claim stops a batch that spark replays after a crash from being applied twice;
-- the event_id key stops the same events arriving in new files (a re-upload) from being
-  added twice, and the scoreboard only ever moves by the events that were really new.
+- the event key, event_id plus a fingerprint of the content, stops the same events
+  arriving in new files (a re-upload) from being added twice. event_id alone is not
+  enough: a later generator run reuses old ids for different events (data findings).
+the scoreboard only ever moves by the events that were really new.
 everything below happens in one transaction: either all of a batch lands, or none of it.
 """
 
@@ -16,6 +18,7 @@ from typing import TYPE_CHECKING
 from psycopg import sql
 
 from kloudkart.db import connect
+from kloudkart.scoreboard import DEFAULT_TABLE, add_new_events
 
 if TYPE_CHECKING:
     from psycopg import Cursor
@@ -32,7 +35,6 @@ STAGE_COLUMNS = (
     ("reason", "text"),
     ("event_id", "text"),
     ("event_time", "timestamptz"),
-    ("event_minute", "timestamptz"),
     ("event_type", "text"),
     ("category", "text"),
     ("session_id", "text"),
@@ -64,16 +66,63 @@ SET outcome = CASE WHEN is_header THEN 'header' ELSE 'quarantined' END
 WHERE is_header OR reason IS NOT NULL
 """
 
-# within the batch, the earliest copy of each event_id goes forward; later copies wait
+# within the batch, the first copy of each event goes forward; exact copies wait
 MARK_REPEATS = """
 UPDATE stage SET outcome = 'repeat'
 WHERE outcome IS NULL
   AND stage_id NOT IN (
-      SELECT DISTINCT ON (event_id) stage_id
+      SELECT DISTINCT ON (event_id, row_hash) stage_id
       FROM stage
       WHERE outcome IS NULL
-      ORDER BY event_id, landed_at, file_name, stage_id
+      ORDER BY event_id, row_hash, stage_id
   )
+"""
+
+# a re-sent copy repeats the content of another row in its own file, under an id already
+# used for other content (data findings). in each such group one row is kept: the one
+# already stored if there is one, else one with a fresh id, else the first; the rest are
+# quarantined. a new event that only reuses an old id has content of its own, so it is kept.
+MARK_RESENT = """
+WITH candidates AS (
+    SELECT
+        s.stage_id,
+        s.file_name,
+        s.row_hash,
+        EXISTS (
+            SELECT 1 FROM events AS e
+            WHERE e.event_id = s.event_id AND e.row_hash = s.row_hash
+        ) AS stored,
+        EXISTS (
+            SELECT 1 FROM events AS e
+            WHERE e.event_id = s.event_id AND e.row_hash <> s.row_hash
+        )
+        OR EXISTS (
+            SELECT 1 FROM stage AS o
+            WHERE
+                o.outcome IS NULL AND o.event_id = s.event_id AND o.row_hash <> s.row_hash
+                AND (o.landed_at, o.file_name, o.stage_id) < (s.landed_at, s.file_name, s.stage_id)
+        ) AS id_used_before
+    FROM stage AS s
+    WHERE s.outcome IS NULL
+),
+copy_groups AS (
+    SELECT file_name, row_hash
+    FROM candidates
+    GROUP BY file_name, row_hash
+    HAVING count(*) > 1 AND bool_or(id_used_before)
+),
+members AS (
+    SELECT c.* FROM candidates AS c INNER JOIN copy_groups AS g USING (file_name, row_hash)
+),
+keepers AS (
+    SELECT DISTINCT ON (file_name, row_hash) stage_id
+    FROM members
+    ORDER BY file_name, row_hash, stored DESC, id_used_before, stage_id
+)
+UPDATE stage
+SET outcome = 'quarantined', reason = 'resent_copy'
+FROM members
+WHERE stage.stage_id = members.stage_id AND members.stage_id NOT IN (SELECT stage_id FROM keepers)
 """
 
 # the key decides: only events postgresql has never seen come back from returning
@@ -90,48 +139,30 @@ WITH new_events AS (
         landed_at, %(stream)s, %(batch)s
     FROM stage
     WHERE outcome IS NULL
-    ON CONFLICT (event_id) DO NOTHING
-    RETURNING event_id
+    ON CONFLICT (event_id, row_hash) DO NOTHING
+    RETURNING event_id, row_hash
 )
 UPDATE stage SET outcome = 'written'
 FROM new_events
-WHERE stage.event_id = new_events.event_id AND stage.outcome IS NULL
+WHERE
+    stage.event_id = new_events.event_id
+    AND stage.row_hash = new_events.row_hash
+    AND stage.outcome IS NULL
 """
 
-# a known event_id with the same content is a duplicate; with different content, the first
-# copy stays and the later one is quarantined, because "same id" does not mean "same event"
+# whatever is left is already stored under the same key: a true duplicate
 MARK_DUPLICATES = """
 UPDATE stage
-SET
-    outcome = CASE WHEN stage.row_hash = events.row_hash THEN 'duplicate' ELSE 'quarantined' END,
-    reason = CASE WHEN stage.row_hash = events.row_hash THEN NULL ELSE 'reused_event_id' END
+SET outcome = 'duplicate'
 FROM events
-WHERE stage.event_id = events.event_id AND (stage.outcome IS NULL OR stage.outcome = 'repeat')
+WHERE
+    stage.event_id = events.event_id
+    AND stage.row_hash = events.row_hash
+    AND (stage.outcome IS NULL OR stage.outcome = 'repeat')
 """
 
 COUNT_UNSORTED = """
 SELECT count(*) FROM stage WHERE outcome IS NULL OR outcome = 'repeat'
-"""
-
-# move the scoreboard by the new events only, never by everything that arrived
-ADD_TO_SCOREBOARD = """
-INSERT INTO scoreboard AS sb (
-    event_minute, category, view_count, cart_add_count, purchase_count
-)
-SELECT
-    event_minute,
-    category,
-    count(*) FILTER (WHERE event_type = 'view'),
-    count(*) FILTER (WHERE event_type = 'add_to_cart'),
-    count(*) FILTER (WHERE event_type = 'purchase')
-FROM stage
-WHERE outcome = 'written'
-GROUP BY event_minute, category
-ON CONFLICT (event_minute, category) DO UPDATE SET
-    view_count = sb.view_count + excluded.view_count,
-    cart_add_count = sb.cart_add_count + excluded.cart_add_count,
-    purchase_count = sb.purchase_count + excluded.purchase_count,
-    updated_at = now()
 """
 
 KEEP_QUARANTINE = """
@@ -186,12 +217,17 @@ def _load_stage(cur: Cursor[TupleRow], rows: Sequence[Row]) -> None:
         "ALTER TABLE stage ADD COLUMN stage_id bigint GENERATED ALWAYS AS IDENTITY, "
         "ADD COLUMN outcome text"
     )
+    # the re-sent check looks rows up by id; without this it slows down with the square of
+    # the batch size
+    cur.execute("CREATE INDEX ON stage (event_id)")
+    cur.execute("ANALYZE stage")
 
 
 def _sort_rows(cur: Cursor[TupleRow], params: dict[str, object]) -> None:
     """give every staged row exactly one outcome, writing the new events on the way."""
     cur.execute(MARK_REJECTED)
     cur.execute(MARK_REPEATS)
+    cur.execute(MARK_RESENT)
     cur.execute(INSERT_EVENTS, params)
     cur.execute(MARK_DUPLICATES)
     unsorted = cur.execute(COUNT_UNSORTED).fetchone()
@@ -201,7 +237,9 @@ def _sort_rows(cur: Cursor[TupleRow], params: dict[str, object]) -> None:
         raise RuntimeError(msg)
 
 
-def write_batch(rows: Sequence[Row], batch_id: int, stream_name: str) -> None:
+def write_batch(
+    rows: Sequence[Row], batch_id: int, stream_name: str, scoreboard_table: str = DEFAULT_TABLE
+) -> None:
     """apply one micro-batch in a single transaction, or skip it if it was applied before."""
     if not rows:
         return
@@ -212,7 +250,7 @@ def write_batch(rows: Sequence[Row], batch_id: int, stream_name: str) -> None:
             return
         _load_stage(cur, rows)
         _sort_rows(cur, params)
-        cur.execute(ADD_TO_SCOREBOARD)
+        cur.execute(add_new_events(scoreboard_table))
         cur.execute(KEEP_QUARANTINE, params)
         cur.execute(RECORD_FILES, params)
         outcomes = {str(kind): count for kind, count in cur.execute(COUNT_OUTCOMES)}

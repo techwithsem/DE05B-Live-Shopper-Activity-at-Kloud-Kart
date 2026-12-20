@@ -1,9 +1,11 @@
 """check, top to bottom, that every landed line is accounted for and nothing counted twice.
 
-it compares the files on disk (landed and archived) with what one stream recorded, and the
-scoreboard with a fresh count from the events table. it prints "balanced", or every
+it compares the files on disk (landed and archived) with what the named streams recorded,
+and the scoreboard with a fresh count from the events table. it prints "balanced", or every
 difference it found, and exits with 1 when anything is off. run it in the container:
     docker compose exec spark python3 /opt/kloudkart/jobs/reconcile.py events_v1
+after a switch to a new checkpoint (drill 2), name both streams: the old one read the files
+before the switch, the new one the files after it.
 """
 
 from __future__ import annotations
@@ -13,13 +15,14 @@ from typing import TYPE_CHECKING
 
 from kloudkart.db import connect
 from kloudkart.schema import FILE_PATTERNS
+from kloudkart.scoreboard import differences
 from kloudkart.settings import load_settings
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 FILE_COUNTS = """
-SELECT file_name, line_count FROM processed_files WHERE stream_name = %(stream)s
+SELECT file_name, line_count FROM processed_files WHERE stream_name = ANY(%(streams)s)
 """
 
 # what the stream recorded per file must match what it wrote to the tables
@@ -30,36 +33,16 @@ SELECT
     coalesce(sum(written_count), 0),
     coalesce(sum(duplicate_count), 0),
     coalesce(sum(quarantined_count), 0),
-    (SELECT count(*) FROM events WHERE stream_name = %(stream)s),
-    (SELECT count(*) FROM quarantine WHERE stream_name = %(stream)s)
+    (SELECT count(*) FROM events WHERE stream_name = ANY(%(streams)s)),
+    (SELECT count(*) FROM quarantine WHERE stream_name = ANY(%(streams)s))
 FROM processed_files
-WHERE stream_name = %(stream)s
+WHERE stream_name = ANY(%(streams)s)
 """
 
 QUARANTINE_BY_REASON = """
 SELECT reason, count(*) FROM quarantine
-WHERE stream_name = %(stream)s
+WHERE stream_name = ANY(%(streams)s)
 GROUP BY reason ORDER BY count(*) DESC
-"""
-
-# every scoreboard cell against a recount from events; any row returned is a difference
-SCOREBOARD_DIFFERENCES = """
-WITH recount AS (
-    SELECT
-        date_trunc('minute', event_time, 'UTC') AS event_minute,
-        category,
-        count(*) FILTER (WHERE event_type = 'view') AS view_count,
-        count(*) FILTER (WHERE event_type = 'add_to_cart') AS cart_add_count,
-        count(*) FILTER (WHERE event_type = 'purchase') AS purchase_count
-    FROM events
-    GROUP BY 1, 2
-)
-SELECT event_minute, category,
-       s.view_count, r.view_count, s.purchase_count, r.purchase_count
-FROM scoreboard AS s
-FULL JOIN recount AS r USING (event_minute, category)
-WHERE (s.view_count, s.cart_add_count, s.purchase_count)
-      IS DISTINCT FROM (r.view_count, r.cart_add_count, r.purchase_count)
 """
 
 
@@ -113,24 +96,29 @@ def compare_totals(totals: tuple[int, ...]) -> tuple[list[str], list[str]]:
 
 
 def main(argv: list[str]) -> int:
-    """reconcile one stream and print the result."""
-    stream = argv[0] if argv else load_settings().stream_name
-    params = {"stream": stream}
-    on_disk = lines_on_disk(load_settings().landing_dir)
+    """reconcile one or more streams and print the result."""
+    settings = load_settings()
+    streams = argv or [settings.stream_name]
+    params = {"streams": streams}
+    on_disk = lines_on_disk(settings.landing_dir)
     with connect() as conn:
         recorded = {str(name): int(count) for name, count in conn.execute(FILE_COUNTS, params)}
         totals = conn.execute(STREAM_TOTALS, params).fetchone()
         reasons = conn.execute(QUARANTINE_BY_REASON, params).fetchall()
-        differences = conn.execute(SCOREBOARD_DIFFERENCES).fetchall()
+        changed = conn.execute(differences(settings.scoreboard_table)).fetchall()
     if totals is None:
         sys.stderr.write("the totals query returned nothing\n")
         return 1
     report, problems = compare_totals(tuple(int(value) for value in totals))
     report += [f"    {reason:<20}{count}" for reason, count in reasons]
     problems += compare_files(on_disk, recorded)
-    if differences:
-        problems.append(f"{len(differences)} scoreboard cell(s) differ from a recount of events")
-    sys.stdout.write(f"stream {stream}: {len(on_disk)} files on disk\n" + "\n".join(report) + "\n")
+    if changed:
+        problems.append(
+            f"{len(changed)} {settings.scoreboard_table} cell(s) differ from a recount of events"
+        )
+    sys.stdout.write(
+        f"stream {', '.join(streams)}: {len(on_disk)} files on disk\n" + "\n".join(report) + "\n"
+    )
     sys.stdout.write("balanced\n" if not problems else "NOT balanced:\n- " + "\n- ".join(problems))
     return 1 if problems else 0
 

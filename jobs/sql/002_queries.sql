@@ -43,3 +43,15 @@ FROM quarantine
 WHERE quarantined_at >= now() - interval '1 hour'
 GROUP BY reason
 ORDER BY rows_rejected DESC;
+
+-- 5. carts but no checkouts: the last 15 minutes against each category's usual rate.
+--    carts_without_checkouts is true when purchases are under half of the usual rate.
+SELECT
+    category,
+    cart_adds,
+    purchases,
+    purchases_per_100_cart_adds,
+    usual_per_100_cart_adds,
+    carts_without_checkouts
+FROM cart_to_purchase_live
+ORDER BY carts_without_checkouts DESC, category ASC;

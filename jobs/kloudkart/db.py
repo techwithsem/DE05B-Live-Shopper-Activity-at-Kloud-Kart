@@ -22,6 +22,11 @@ def connect() -> psycopg.Connection[TupleRow]:
 
 
 def create_tables() -> None:
-    """create every table the job writes; safe to run on every start."""
+    """create every table and view, file by file in name order; safe on every start.
+
+    the *_queries.sql files are ready-made queries for people, not schema, so they are skipped.
+    """
     with connect() as conn:
-        conn.execute((SQL_DIR / "001_tables.sql").read_bytes())
+        for path in sorted(SQL_DIR.glob("*.sql")):
+            if not path.name.endswith("_queries.sql"):
+                conn.execute(path.read_bytes())

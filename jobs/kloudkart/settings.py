@@ -7,7 +7,9 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-# a stream name becomes a folder name and a database value, so keep it plain
+from kloudkart.scoreboard import DEFAULT_TABLE
+
+# a stream or table name becomes a folder name or part of the sql, so keep it plain
 _PLAIN_NAME = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 
 
@@ -39,29 +41,41 @@ class Settings:
     """everything a job needs to know about where it runs and how often."""
 
     landing_dir: Path
-    archive_dir: Path
     checkpoint_dir: Path
     stream_name: str
+    scoreboard_table: str
     trigger_seconds: int
     max_files_per_trigger: int
     late_after_minutes: int
+
+    @property
+    def archive_dir(self) -> Path:
+        """where finished files are moved, never deleted.
+
+        inside the landing folder, so a move is a quick rename on the same disk. the job
+        watches only files directly in the landing folder, so archived files are never read
+        twice.
+        """
+        return self.landing_dir / "_archive"
 
     @property
     def checkpoint_path(self) -> Path:
         """the checkpoint folder of this stream; a new stream name always starts a fresh one."""
         return self.checkpoint_dir / self.stream_name
 
+    @property
+    def stop_file(self) -> Path:
+        """the file an operator creates to stop this stream between two batches."""
+        return self.checkpoint_dir / f"{self.stream_name}.stop"
+
 
 def load_settings() -> Settings:
     """read the settings, with defaults that match the paths in docker-compose.yml."""
-    landing_dir = Path(_text("LANDING_DIR", "/opt/kloudkart/landing"))
     return Settings(
-        landing_dir=landing_dir,
-        # inside the landing folder so a move is a quick rename on the same disk; spark skips
-        # folders whose names start with "_", so archived files are never read twice
-        archive_dir=Path(_text("ARCHIVE_DIR", str(landing_dir / "_archive"))),
+        landing_dir=Path(_text("LANDING_DIR", "/opt/kloudkart/landing")),
         checkpoint_dir=Path(_text("CHECKPOINT_DIR", "/opt/kloudkart/checkpoints")),
         stream_name=_plain_name("STREAM_NAME", "events_v1"),
+        scoreboard_table=_plain_name("SCOREBOARD_TABLE", DEFAULT_TABLE),
         trigger_seconds=_whole_number("TRIGGER_SECONDS", 5),
         max_files_per_trigger=_whole_number("MAX_FILES_PER_TRIGGER", 50),
         late_after_minutes=_whole_number("LATE_AFTER_MINUTES", 30),

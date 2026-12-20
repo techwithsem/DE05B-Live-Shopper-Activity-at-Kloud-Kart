@@ -147,9 +147,6 @@ def clean_line(
     is_header = fields["event_id"] == "event_id"
     row = clean_fields(fields)
     event_time = row["event_time"]
-    minute = (
-        event_time.replace(second=0, microsecond=0) if isinstance(event_time, datetime) else None
-    )
     text = {name: None if value is None else as_spark_text(value) for name, value in row.items()}
     return (
         file_name,
@@ -159,7 +156,6 @@ def clean_line(
         None if is_header else reason_for(row),
         text["event_id"],
         iso(event_time) if isinstance(event_time, datetime) else None,
-        iso(minute) if minute else None,
         text["event_type"],
         text["category"],
         text["session_id"],

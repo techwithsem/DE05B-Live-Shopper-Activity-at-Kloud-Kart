@@ -11,7 +11,7 @@ from kloudkart.settings import load_settings
 
 def test_defaults_match_the_container_paths(monkeypatch: pytest.MonkeyPatch) -> None:
     """with nothing set, the paths are the ones docker-compose.yml mounts."""
-    for name in ("LANDING_DIR", "ARCHIVE_DIR", "CHECKPOINT_DIR", "STREAM_NAME"):
+    for name in ("LANDING_DIR", "CHECKPOINT_DIR", "STREAM_NAME"):
         monkeypatch.delenv(name, raising=False)
     settings = load_settings()
     assert settings.landing_dir == Path("/opt/kloudkart/landing")
@@ -39,4 +39,21 @@ def test_odd_stream_names_are_refused(monkeypatch: pytest.MonkeyPatch, value: st
     """a stream name becomes a folder and a database value, so only plain names pass."""
     monkeypatch.setenv("STREAM_NAME", value)
     with pytest.raises(ValueError, match="STREAM_NAME"):
+        load_settings()
+
+
+def test_scoreboard_table_and_stop_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """the scoreboard table can be switched, and each stream has its own stop file."""
+    monkeypatch.setenv("CHECKPOINT_DIR", "/cp")
+    monkeypatch.setenv("STREAM_NAME", "events_v2")
+    monkeypatch.setenv("SCOREBOARD_TABLE", "scoreboard_v2")
+    settings = load_settings()
+    assert settings.scoreboard_table == "scoreboard_v2"
+    assert settings.stop_file == Path("/cp/events_v2.stop")
+
+
+def test_odd_table_names_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """the table name becomes part of the sql, so only plain names pass."""
+    monkeypatch.setenv("SCOREBOARD_TABLE", "scoreboard; drop table events")
+    with pytest.raises(ValueError, match="SCOREBOARD_TABLE"):
         load_settings()

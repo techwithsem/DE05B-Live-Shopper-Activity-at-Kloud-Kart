@@ -5,3 +5,4 @@ landing/
 checkpoints/
 __pycache__/
 *.pyc
+logs/

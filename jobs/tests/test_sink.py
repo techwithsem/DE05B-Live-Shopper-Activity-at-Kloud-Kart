@@ -5,39 +5,10 @@ from __future__ import annotations
 import pytest
 
 from kloudkart.db import connect
-from kloudkart.sink import STAGE_COLUMN_NAMES, Row, write_batch
+from kloudkart.sink import write_batch
+from tests.stage_rows import STREAM, stage_row
 
 pytestmark = [pytest.mark.container, pytest.mark.usefixtures("test_schema")]
-
-STREAM = "events_test"
-BASE = {
-    "file_name": "events_000001_x.csv",
-    "landed_at": "2026-12-20T10:01:00Z",
-    "raw_line": "the line as it was",
-    "is_header": "false",
-    "reason": None,
-    "event_id": "e-1",
-    "event_time": "2026-12-20T10:00:00Z",
-    "event_minute": "2026-12-20T10:00:00Z",
-    "event_type": "purchase",
-    "category": "Fashion",
-    "session_id": "s-1",
-    "customer_id": None,
-    "product_id": "9001",
-    "quantity": "1",
-    "unit_price": "25.00",
-    "device": "ios",
-    "city": "Accra",
-    "ab_variant": None,
-    "is_late": "false",
-    "row_hash": "content-1",
-}
-
-
-def stage_row(**changes: str | None) -> Row:
-    """one staged row, as spark would hand it over, with a few values changed."""
-    values = {**BASE, **changes}
-    return tuple(values[name] for name in STAGE_COLUMN_NAMES)
 
 
 def scalar(query: bytes) -> object:
@@ -81,13 +52,45 @@ def test_a_reupload_under_new_names_adds_nothing() -> None:
     assert duplicates == 2
 
 
-def test_a_reused_id_keeps_the_first_copy() -> None:
-    """an old event_id carrying different content is quarantined; the first copy stays."""
+def test_an_old_id_on_a_new_event_is_kept() -> None:
+    """a later run reusing an old event_id for a different event adds that event."""
     write_batch([stage_row()], 0, STREAM)
-    write_batch([stage_row(file_name="events_000002_x.csv", row_hash="content-9")], 1, STREAM)
-    assert totals() == (1, 1, 1)
-    assert scalar(b"SELECT reason FROM quarantine") == "reused_event_id"
-    assert scalar(b"SELECT row_hash FROM events") == "content-1"
+    write_batch([stage_row(file_name="events_000500_x.csv", row_hash="content-9")], 1, STREAM)
+    assert totals() == (2, 2, 0)
+
+
+def test_a_resent_copy_is_quarantined() -> None:
+    """an old id carrying a copy of another event's content is not counted twice."""
+    write_batch([stage_row()], 0, STREAM)
+    later = "events_000002_x.csv"
+    write_batch(
+        [
+            stage_row(file_name=later, event_id="e-2", row_hash="content-2"),
+            stage_row(file_name=later, event_id="e-1", row_hash="content-2"),
+        ],
+        1,
+        STREAM,
+    )
+    assert totals() == (2, 2, 1)
+    assert scalar(b"SELECT reason FROM quarantine") == "resent_copy"
+
+
+def test_a_reupload_of_a_resent_copy_adds_nothing() -> None:
+    """the same file under a new name keeps the same row and quarantines the same copy."""
+    write_batch([stage_row()], 0, STREAM)
+    for batch_id, name in enumerate(("events_000002_x.csv", "events_000099_x.csv"), start=1):
+        copy_and_twin = [
+            stage_row(file_name=name, event_id="e-1", row_hash="content-2"),
+            stage_row(file_name=name, event_id="e-2", row_hash="content-2"),
+        ]
+        write_batch(copy_and_twin, batch_id, STREAM)
+    assert totals() == (2, 2, 2)
+
+
+def test_same_content_under_fresh_ids_is_kept() -> None:
+    """two genuine events can say the same thing, such as two views in one second."""
+    write_batch([stage_row(), stage_row(event_id="e-2")], 0, STREAM)
+    assert totals() == (2, 2, 0)
 
 
 def test_every_line_of_a_file_is_accounted_for() -> None:

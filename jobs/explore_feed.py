@@ -408,9 +408,25 @@ def render(table: Table) -> str:
     return "\n".join([f"### {table.title}\n", head, rule, *body, *note, ""])
 
 
+def first_copies(files: list[FeedFile]) -> list[FeedFile]:
+    """files minus byte-for-byte copies of earlier files (a re-upload), oldest first."""
+    seen: set[str] = set()
+    kept = []
+    for feed_file in files:
+        if feed_file.digest not in seen:
+            kept.append(feed_file)
+        seen.add(feed_file.digest)
+    return kept
+
+
 def build_report(files: list[FeedFile]) -> list[Table]:
-    """every section of the profile, in reading order."""
-    lines = all_lines(files)
+    """every section of the profile, in reading order.
+
+    re-uploaded copies would count every value twice and look hours late, so the value
+    tables use each file's first copy only; the repeat tables use every file.
+    """
+    every_line = all_lines(files)
+    lines = all_lines(first_copies(files))
     width_counts = Counter(str(len(line.fields)) for line in lines)
     return [
         runs_table(files),
@@ -428,8 +444,8 @@ def build_report(files: list[FeedFile]) -> list[Table]:
         price_per_product_table(lines),
         quantity_table(lines),
         product_table(lines),
-        event_id_table(lines),
-        reused_id_table(lines),
+        event_id_table(every_line),
+        reused_id_table(every_line),
         guest_table(lines),
         counter_table("city", column_counts(lines, "city")),
         counter_table("device", column_counts(lines, "device")),
@@ -446,7 +462,8 @@ def main(argv: list[str]) -> int:
     if not files:
         sys.stderr.write(f"no events_*.csv files under {argv[0]}\n")
         return 1
-    sys.stdout.write(f"# Feed profile: {len(files)} files\n\n")
+    copies = len(files) - len(first_copies(files))
+    sys.stdout.write(f"# Feed profile: {len(files)} files, {copies} of them re-uploaded copies\n\n")
     sys.stdout.write("\n".join(render(table) for table in build_report(files)))
     return 0
 

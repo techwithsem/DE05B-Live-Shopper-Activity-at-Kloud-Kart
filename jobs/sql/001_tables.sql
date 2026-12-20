@@ -1,9 +1,10 @@
 -- every table the streaming job writes. the job runs this file on every start, so it only
 -- creates what is missing and never drops or changes data.
 
--- one clean row per event. event_id is the business key: postgresql refuses a second copy.
+-- one clean row per event. the key is event_id plus row_hash, a fingerprint of what the
+-- event says: event_id alone is reused by later generator runs for different events.
 CREATE TABLE IF NOT EXISTS events (
-    event_id text PRIMARY KEY,
+    event_id text NOT NULL,
     event_time timestamptz NOT NULL,
     event_type text NOT NULL CHECK (event_type IN ('view', 'add_to_cart', 'purchase')),
     category text NOT NULL,
@@ -20,7 +21,8 @@ CREATE TABLE IF NOT EXISTS events (
     source_file text NOT NULL,
     landed_at timestamptz NOT NULL,
     stream_name text NOT NULL,
-    batch_id bigint NOT NULL
+    batch_id bigint NOT NULL,
+    PRIMARY KEY (event_id, row_hash)
 );
 
 CREATE INDEX IF NOT EXISTS events_event_time_idx ON events (event_time);

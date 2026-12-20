@@ -17,7 +17,7 @@ clean (Spark built-in functions only)
   ▼
 foreachBatch → one PostgreSQL transaction per micro-batch
   1. claim the batch       (a batch Spark hands over twice is applied once)
-  2. insert new events     (event_id is the key; a re-upload adds nothing)
+  2. insert new events     (event_id + content fingerprint is the key; a re-upload adds nothing)
   3. move the scoreboard   (by the new events only)
   4. keep the quarantine, and one row per file saying what happened to every line
 ```
@@ -28,7 +28,7 @@ Processed files are moved to `landing/_archive/`, never deleted: the feed is evi
 
 | Table | What it holds | Key |
 |---|---|---|
-| `events` | one clean row per event | `event_id` |
+| `events` | one clean row per event | `(event_id, row_hash)` |
 | `scoreboard` | views, cart adds and purchases per minute and category | `(event_minute, category)` |
 | `quarantine` | rejected rows: exact text, file and reason | id |
 | `processed_batches` | one row per applied micro-batch | `(stream_name, batch_id)` |

@@ -110,7 +110,6 @@ def clean_lines(lines: DataFrame, late_after_minutes: int) -> DataFrame:
     return cleaned.select(
         "*",
         _reason().alias("reason"),
-        F.date_trunc("minute", F.col("event_time")).alias("event_minute"),
         (lateness > late_after_minutes * 60).alias("is_late"),
         _fingerprint().alias("row_hash"),
     )

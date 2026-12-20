@@ -72,7 +72,8 @@ def run_once(settings: Settings) -> int:
     archive([path for path in files if path.name in done], settings.archive_dir)
     new = [path for path in files if path.name not in done][: settings.max_files_per_trigger]
     if new:
-        write_batch(read_rows(new, settings.late_after_minutes), batch_id, settings.stream_name)
+        rows = read_rows(new, settings.late_after_minutes)
+        write_batch(rows, batch_id, settings.stream_name, settings.scoreboard_table)
         archive(new, settings.archive_dir)
     return len(new)
 

@@ -36,7 +36,7 @@ container's environment, which come from `.env`.
 | Option | Why not |
 |---|---|
 | Spark's JDBC writer (`batch.write.jdbc`) | Writes one table at a time, each in its own transactions. A crash between two tables leaves events without their scoreboard counts. It cannot do `ON CONFLICT`, so a replayed batch adds rows twice. |
-| Row-by-row `INSERT` from Python | Correct, but one round trip per row: about 9,000 round trips for one backlog batch. `COPY` sends the batch in one stream. |
+| Row-by-row `INSERT` from Python | Correct, but one round trip per row: about 9,000 round trips for one backlog batch. `COPY` sends the batch in one stream. Not built or timed: the 9,000 is arithmetic from the batch size. |
 | Delta-style `txnAppId` / `txnVersion` options | PostgreSQL ignores them. The brief rules them out. |
 | Write events only, compute the scoreboard with a view | Correct counts, but every dashboard refresh would scan all events. The brief asks for a scoreboard table updated about every minute. |
 

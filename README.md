@@ -153,3 +153,12 @@ docker-compose.yml        the course's file, with two paths pointed at the resou
 No password is written anywhere except `.env`, which Git never sees. The code connects with
 `psycopg.connect()` and no arguments: psycopg reads `PGHOST`, `PGUSER`, `PGPASSWORD` and the
 rest from the environment. No connection string is built or printed.
+
+## Not done
+
+- **The queue stretch (Kafka) was skipped.** The laptop had under 1 GB free on C: and
+  9.7 GB of memory for Docker, already shared by the Spark container (4 GB) and the
+  database. A message broker on top would not have fit with room to measure fairly.
+  ADR 0001 says when a queue would change the verdict.
+- **The row-by-row writer was not built or timed.** ADR 0002 rejects it on round trips
+  per batch; that figure is arithmetic, not a measurement.

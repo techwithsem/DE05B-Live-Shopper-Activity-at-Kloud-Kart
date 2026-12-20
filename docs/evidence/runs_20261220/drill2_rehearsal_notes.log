@@ -1,0 +1,43 @@
+1 stop requested 2026-12-20T09:26:54.994Z
+2026-12-20 09:26:56,224 INFO stop file found: stopping events_v1 between batches
+last v1 batch|550|2026-12-20 08:40:30.900036+00
+scoreboard v1 totals|971676|152201|34086
+2 retire checkpoint 2026-12-20T09:27:00.135Z
+events_v1_retired_20261220
+3 create scoreboard_v2 (same rule, rehearsal) 2026-12-20T09:28:27.233Z
+CREATE TABLE
+4 rebuild scoreboard_v2 2026-12-20T09:28:27.872Z
+rebuilt scoreboard_v2 from events: 3138 rows; view_count 971676, cart_add_count 152201, purchase_count 34086
+5 start events_v2 2026-12-20T09:28:37.351Z
+6 generator start (normal rate, 3 min) 2026-12-20T09:29:29.227Z
+6 generator end 2026-12-20T09:32:31.231Z
+v2 batches|38|0|37|61|4777
+v1 files after switch|0
+scoreboard v1 totals now|971676|152201|34086|2026-12-20 08:38:58.699252+00
+scoreboard v2 totals now|975600|152778|34211
+7 reconcile events_v1 events_v2 2026-12-20T09:33:12.709Z
+stream events_v1, events_v2: 14240 files on disk
+lines read            671473
+  header lines        7334
+  events written      608456
+  duplicates skipped  46437
+  quarantined         9246
+    bad_quantity        3453
+    resent_copy         2295
+    bad_event_time      1902
+    cut_short           1596
+NOT balanced:
+- 6729 landed file(s) not processed yet, first events_000002_20261220T081016.csvnote: the run above named only events_v1 and events_v2. 6815 files were processed by poller_v1 during the load tests, so they showed as not processed. rerun with all three streams:
+7b reconcile events_v1 poller_v1 events_v2 2026-12-20T09:34:51.631Z
+stream events_v1, poller_v1, events_v2: 14240 files on disk
+lines read            1250990
+  header lines        14019
+  events written      1162589
+  duplicates skipped  57091
+  quarantined         17291
+    bad_quantity        6415
+    resent_copy         4405
+    bad_event_time      3538
+    cut_short           2933
+balanced
+v2 batch 0 file|canary_20261220T084017803076.csv|1|0|0|0|2

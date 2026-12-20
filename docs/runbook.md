@@ -236,8 +236,24 @@ stay untouched as the record of the day so far.
    It must print `balanced`: every file on disk is recorded by v1 or v2, the lines add up
    across both, and every `scoreboard_v2` cell equals a fresh count of `events`. Also check
    that `scoreboard` (v1) did not move after the switch time.
+
+   **Name every stream that has recorded files.** If another writer (for example the
+   baseline poller, `poller_v1`) processed files from the same folder, add its name too, or
+   its files show up as "not processed yet". List them first:
+
+   ```bash
+   docker compose exec -T db psql -U kloudkart -d kloudkart -c \
+     "SELECT stream_name, count(*) FROM processed_files GROUP BY 1"
+   ```
 7. **Delete nothing yet.** The retired checkpoint and the old table stay until the day's
    numbers are signed off.
+8. **From now on, start the job as `events_v2`** (the command in step 5). A plain start
+   uses the default name `events_v1`, whose checkpoint has been moved aside. The job
+   refuses that start on purpose: the database has batches for `events_v1` that the empty
+   checkpoint does not know about (see section 7).
+
+A rehearsal of this drill, with its timings and the full reconciliation, is in
+[evidence/drill2_rehearsal.md](evidence/drill2_rehearsal.md).
 
 ## 7. When is it safe to delete a checkpoint?
 

@@ -55,6 +55,20 @@ outcome") stopped the job instead of guessing, and nothing was stored half-way.
 
 ## Consequences
 
+- **The three-sink table** (reading chapter 17.1, reproduced with this feed's own numbers by
+  `jobs/three_sinks.py`): 100 real feed files from the archive loaded three ways in a scratch
+  schema, then re-uploaded under new file names. Scoreboard = views + cart adds + purchases.
+
+  | Sink | Raw after load | Scoreboard after load | Raw after re-upload | Scoreboard after re-upload |
+  |---|---|---|---|---|
+  | Plain append | 7,896 | 7,896 | 15,792 | 15,792 |
+  | Key on the raw table only | 7,854 | 7,896 | 7,854 | **15,792 (doubled)** |
+  | Key + scoreboard from `RETURNING` (this design) | 7,830 | 7,830 | **7,830** | **7,830** |
+
+  A key on the raw table alone keeps the raw table right and still doubles the scoreboard,
+  exactly as chapter 17.1 found. This design keeps both. It is 24 rows lower than the
+  key-only sink because it also quarantines re-sent copies, which a key on `event_id` plus
+  content cannot catch. Output: `docs/evidence/runs_20261220/three_sinks.log`.
 - **Proven on run 1** (`reconcile.py events_v1`, `balanced`): the 298 re-uploaded files
   (batches 12 to 17) added 0 events and moved the scoreboard by 0.
 - **Proven by tests** (`test_sink.py`): a replayed batch is skipped; a re-upload adds

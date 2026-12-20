@@ -88,3 +88,46 @@ skipped with `batch 138 was applied before`. Both paths are covered by `test_sin
 | 4 | Run the freshness alert all the time, not just for demos | data engineer on the feed | Open. Needs a long-running service in the compose file. |
 | 5 | Start the job as a service that restarts on its own after a crash | data engineer on the feed | Open. Same change as 4. |
 | 6 | Repeat this drill on the instructor's unannounced run and update this file | data engineer on the feed | Open |
+
+## Addendum: a real, unplanned stop the same evening
+
+Later on 20 Dec, the laptop restarted without shutting down cleanly at 17:48 UTC. The
+battery ran out (Windows' Kernel-Power events 41 and 521 at that minute). Docker and the
+`events_v3` job went down with it. Raw notes:
+[evidence/runs_20261220/restart_after_power_loss_notes.log](evidence/runs_20261220/restart_after_power_loss_notes.log).
+
+**What was in flight: nothing.** The feed had ended at 16:03:51. The database's last batch
+for `events_v3` was 769, committed at 16:03:50. The checkpoint was intact.
+
+**Recovery, with the runbook only** (section 5; 2 CPUs, 4 GB):
+
+| Time (UTC) | Step |
+|---|---|
+| 17:53 | Docker Desktop restarted, then `docker compose up -d`. Laptop and container clocks agreed. |
+| 17:55:10.5 | job restarted with the plain command, same stream name |
+| 17:55:37.9 | "started" log line: 27 s |
+| 17:55:49 to 18:00:50 | 5 minutes of live feed: 100 files, 7,896 rows |
+| 18:01:21 | `reconcile.py --all`: **balanced**, 16,110 files, 1,403,980 lines |
+
+The 100 new files became queryable with a median of 3.1 s, a 95th percentile of 5.5 s and a
+worst of 7.9 s; 0 took over 30 s (`jobs/latency.py`).
+
+**Effect on Nana's numbers:**
+- **Late:** no events arrived between 16:03:51 and the restart, so nothing was late.
+- **Wrong:** nothing.
+- **Unmonitored:** how long the job was down is not known exactly.
+  - At least 7 minutes: from the power loss at 17:48 to the restart at 17:55:38.
+  - At most 1 hour 41 minutes: from its last log line at 16:14:45. The log stopped being
+    written when the terminal that started the job closed, so it cannot say when the job
+    itself stopped.
+
+  No alarm went off. The freshness alert was not running, and with no feed it would have
+  had nothing to report anyway. That makes follow-ups 4 and 5 more urgent; 5 would also
+  keep the log independent of a terminal.
+
+**Contributing factor:** the laptop ran on battery during an unattended stretch, which the
+05A lessons warn about.
+
+| # | Action | Owner | Status |
+|---|---|---|---|
+| 7 | Keep the laptop on the charger whenever the job is meant to run unattended | data engineer on the feed | Open |

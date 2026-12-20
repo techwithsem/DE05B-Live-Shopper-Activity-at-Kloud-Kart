@@ -1,0 +1,20 @@
+restart after power loss 2026-12-20T17:55:10.454Z
+feed start (normal, 5 min) 2026-12-20T17:55:49Z
+feed end 2026-12-20T18:00:50Z
+100 file(s), 7896 row(s) written.
+reconcile --all 2026-12-20T18:01:21Z
+stream events_v1, events_v2, events_v3, poller_v1: 16110 files on disk
+lines read            1403980
+  header lines        15852
+  events written      1310583
+  duplicates skipped  58112
+  quarantined         19433
+    bad_quantity        7190
+    resent_copy         4980
+    bad_event_time      3973
+    cut_short           3290
+balanced
+
+stream events_v3, 100 files, window 2026-12-20T17:55:49Z to 2026-12-20T18:02:59Z
+landed to queryable: median 3.1 s, p95 5.5 s, worst 7.9 s
+files over 30 s: 0. the 30 s target held.

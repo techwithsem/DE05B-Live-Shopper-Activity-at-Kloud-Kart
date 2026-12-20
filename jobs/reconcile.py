@@ -3,9 +3,12 @@
 it compares the files on disk (landed and archived) with what the named streams recorded,
 and the scoreboard with a fresh count from the events table. it prints "balanced", or every
 difference it found, and exits with 1 when anything is off. run it in the container:
-    docker compose exec spark python3 /opt/kloudkart/jobs/reconcile.py events_v1
-after a switch to a new checkpoint (drill 2), name both streams: the old one read the files
-before the switch, the new one the files after it.
+    docker compose exec spark python3 /opt/kloudkart/jobs/reconcile.py --all
+--all checks every stream on record. after a switch to a new checkpoint (drill 2) the old
+stream read the files before the switch and the new one the files after it, so a check of
+one stream alone would report the other's files as missing. names can also be given:
+    reconcile.py events_v2 events_v3
+with no argument it checks the job's own stream (STREAM_NAME).
 """
 
 from __future__ import annotations
@@ -20,6 +23,11 @@ from kloudkart.settings import load_settings
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    import psycopg
+    from psycopg.rows import TupleRow
+
+ALL_STREAMS = "SELECT DISTINCT stream_name FROM processed_files ORDER BY stream_name"
 
 FILE_COUNTS = """
 SELECT file_name, line_count FROM processed_files WHERE stream_name = ANY(%(streams)s)
@@ -95,13 +103,22 @@ def compare_totals(totals: tuple[int, ...]) -> tuple[list[str], list[str]]:
     return report, problems
 
 
+def chosen_streams(
+    conn: psycopg.Connection[TupleRow], argv: list[str], own_stream: str
+) -> list[str]:
+    """the streams to check: every one on record with --all, the ones named, or the job's own."""
+    if argv == ["--all"]:
+        return [str(row[0]) for row in conn.execute(ALL_STREAMS)]
+    return argv or [own_stream]
+
+
 def main(argv: list[str]) -> int:
     """reconcile one or more streams and print the result."""
     settings = load_settings()
-    streams = argv or [settings.stream_name]
-    params = {"streams": streams}
     on_disk = lines_on_disk(settings.landing_dir)
     with connect() as conn:
+        streams = chosen_streams(conn, argv, settings.stream_name)
+        params = {"streams": streams}
         recorded = {str(name): int(count) for name, count in conn.execute(FILE_COUNTS, params)}
         totals = conn.execute(STREAM_TOTALS, params).fetchone()
         reasons = conn.execute(QUARANTINE_BY_REASON, params).fetchall()

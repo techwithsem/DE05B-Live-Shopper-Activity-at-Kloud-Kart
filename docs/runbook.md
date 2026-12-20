@@ -16,16 +16,17 @@ transaction per batch:
 
 - good rows go to `events`;
 - bad rows go to `quarantine`, with their exact text and a reason;
-- the per-minute counts go to `scoreboard`;
+- the per-minute counts, per category and device, go to `scoreboard_v3`;
 - every file gets a line in `processed_files`, with the time it became queryable.
 
 Done files move to `landing/_archive/`. They are never deleted: they are the evidence.
 
-The job remembers where it is in a **checkpoint** folder, `/opt/kloudkart/checkpoints/events_v1`
+The job (stream name `events_v3` since drill 2) remembers where it is in a **checkpoint**
+folder, `/opt/kloudkart/checkpoints/events_v3`
 inside the `spark` container. That folder lives on a Docker volume (`spark_checkpoints`,
 set by `CHECKPOINT_DIR=spark_checkpoints` in `.env`), not in the project folder: on the
 OneDrive project folder every restart took over a minute (ADR 0005). Look at it with
-`docker compose exec spark ls /opt/kloudkart/checkpoints/events_v1`. The database also
+`docker compose exec spark ls /opt/kloudkart/checkpoints/events_v3`. The database also
 remembers every batch it applied (`processed_batches`) and every event it stored, so a
 batch or a file that arrives twice is never counted twice.
 
@@ -44,7 +45,7 @@ to `logs/`.
 mkdir -p logs
 MSYS_NO_PATHCONV=1 docker compose exec -T spark spark-submit --master "local[2]" \
   --conf spark.ui.showConsoleProgress=false /opt/kloudkart/jobs/stream_events.py \
-  >> logs/stream_events_v1.log 2>&1
+  >> logs/stream_events_v3.log 2>&1
 ```
 
 `--master "local[2]"` matters: the container has 2 CPUs, and Spark would otherwise plan for
@@ -53,10 +54,10 @@ the whole laptop.
 **Stop the job cleanly** (between two batches, never in the middle of one):
 
 ```bash
-docker compose exec spark touch /opt/kloudkart/checkpoints/events_v1.stop
+docker compose exec spark touch /opt/kloudkart/checkpoints/events_v3.stop
 ```
 
-Within a few seconds the log says `stop file found: stopping events_v1 between batches` and
+Within a few seconds the log says `stop file found: stopping events_v3 between batches` and
 the job ends. The job removes the stop file itself.
 
 **Is it running?**
@@ -71,26 +72,29 @@ The Spark UI at <http://localhost:4040> also answers only while the job runs.
 **What did it do last?**
 
 ```bash
-tail -5 logs/stream_events_v1.log
+tail -5 logs/stream_events_v3.log
 ```
 
 A healthy line looks like
-`INFO events_v1 batch 17: 8007 lines, {'duplicate': 7868, 'header': 44, 'quarantined': 95}`.
+`INFO events_v3 batch 3: 686 lines, {'duplicate': 7, 'header': 9, 'quarantined': 4, 'written': 666}`.
 
 **Is everything accounted for?** Run this when the feed is quiet. While files are still
 arriving, the newest few always show as "not processed yet".
 
 ```bash
-MSYS_NO_PATHCONV=1 docker compose exec -T spark python3 /opt/kloudkart/jobs/reconcile.py events_v1
+MSYS_NO_PATHCONV=1 docker compose exec -T spark python3 /opt/kloudkart/jobs/reconcile.py --all
 ```
 
-It ends with `balanced`, or lists every difference and exits with code 1.
+It ends with `balanced`, or lists every difference and exits with code 1. `--all` checks
+every stream that has ever recorded a file (`events_v1`, `poller_v1`, `events_v2`,
+`events_v3` today): each read part of the folder, so checking one alone would report the
+others' files as "not processed yet".
 
 **How fast is it?**
 
 ```bash
 MSYS_NO_PATHCONV=1 docker compose exec -T spark python3 /opt/kloudkart/jobs/canary.py
-MSYS_NO_PATHCONV=1 docker compose exec -T spark python3 /opt/kloudkart/jobs/latency.py events_v1 <since> <until>
+MSYS_NO_PATHCONV=1 docker compose exec -T spark python3 /opt/kloudkart/jobs/latency.py events_v3 <since> <until>
 ```
 
 The canary drops an empty file (a header, no events) and times how long it takes to show up
@@ -120,7 +124,7 @@ those files.
 
 ## 4. The freshness alert fired
 
-An email `[FIRING] live shopper data is 45 s behind (events_v1)` reaches the data on-call
+An email `[FIRING] live shopper data is 45 s behind (events_v3)` reaches the data on-call
 inbox (Mailpit, <http://localhost:8025>, in this setup). It means a landed file has waited more than 30
 seconds on two checks in a row. **Who acts:** the data engineer on call. Nana's team only
 needs to hear about it if it lasts more than 15 minutes (the first reminder email).
@@ -154,20 +158,20 @@ started but did not finish, and runs it again with the same files on the next st
 2. **Do not touch the checkpoint, the landing folder or any table.**
 3. **Find the batch that was in flight.** In the log, the last
    `MicroBatchExecution: Committed offsets for batch N` line with no
-   `events_v1 batch N:` line after it is the batch that was cut off. Check the database:
+   `events_v3 batch N:` line after it is the batch that was cut off. Check the database:
 
    ```bash
    docker compose exec -T db psql -U kloudkart -d kloudkart -c \
      "SELECT batch_id, line_count, started_at FROM processed_batches
-      WHERE stream_name = 'events_v1' ORDER BY batch_id DESC LIMIT 3"
+      WHERE stream_name = 'events_v3' ORDER BY batch_id DESC LIMIT 3"
    ```
 
    If batch N is listed, its transaction committed before the kill. If not, it was rolled
    back.
 4. **Start the job** with the same command as in section 2. Do not change `STREAM_NAME`.
 5. **Watch the log.** Batch N runs again first. If it was committed before, the log says
-   `events_v1 batch N was applied before, so it is skipped`. If not, it is written normally.
-6. **Prove it.** Once the feed is quiet, run `reconcile.py events_v1`. It must print
+   `events_v3 batch N was applied before, so it is skipped`. If not, it is written normally.
+6. **Prove it.** Once the feed is quiet, run `reconcile.py --all`. It must print
    `balanced`: every line on disk is in exactly one place, events = written, quarantine =
    quarantined, and every scoreboard cell matches a fresh count of `events`.
 7. Write the post-mortem (`docs/postmortem.md`).
@@ -178,81 +182,84 @@ has batches for a stream whose checkpoint is missing (see section 7 for why).
 ## 6. Drill 2: a scoreboard change the checkpoint cannot absorb
 
 The scoreboard rule lives in one file, `jobs/kloudkart/scoreboard.py`: the counting query
-(`COUNTS`), its key (`KEY`) and its measures (`MEASURES`). The live job, the rebuild and the
-reconciliation all use it.
+(`COUNTS`), its key (`KEY`), its measures (`MEASURES`) and the live table's name
+(`DEFAULT_TABLE`). The live job, the rebuild and the reconciliation all use it.
 
 The safe way is a **new stream with a new checkpoint and a new table**, while the old ones
-stay untouched as the record of the day so far.
+stay untouched as the record of the day so far. Below, "old" is the stream running now
+(`events_v3`, table `scoreboard_v3`) and "new" is the next one (`events_v4`,
+`scoreboard_v4`).
 
-1. **Stop the job cleanly** (section 2, stop file). Wait for the log line. Then note the
-   last batch and the switch time:
+1. **Prepare the change while the old job keeps running.** The job loads its code once, at
+   start, so editing files does not disturb it. Preparing first keeps the gap in the
+   scoreboard short.
+   - Add `jobs/sql/00N_scoreboard_v4.sql` with `CREATE TABLE IF NOT EXISTS scoreboard_v4
+     (...)` in the new shape. Every file in `jobs/sql/` except `*_queries.sql` runs in
+     name order on start, so give it a number below the view file
+     (`005_cart_to_purchase.sql`), or rename the view file to come after it.
+   - In `jobs/kloudkart/scoreboard.py`, change `COUNTS`, `KEY`, `MEASURES`, and
+     `DEFAULT_TABLE` to `scoreboard_v4`. In `jobs/kloudkart/settings.py`, change the default
+     `STREAM_NAME` to `events_v4`. A plain start then uses the new names, and nobody has
+     to remember an `-e` flag.
+   - Point the view (`005_cart_to_purchase.sql`) and Nana's queries (`002_queries.sql`) at
+     the new table.
+   - Run the checks (`pre-commit run --all-files`) and the container tests (README).
+2. **Stop the old job cleanly** (section 2, stop file, with the old name). Wait for the log
+   line. Then note the last batch, the switch time and the old table's totals:
 
    ```bash
    docker compose exec -T db psql -U kloudkart -d kloudkart -c \
-     "SELECT max(batch_id), max(committed_at) FROM processed_files WHERE stream_name = 'events_v1'"
+     "SELECT max(batch_id), max(committed_at) FROM processed_files WHERE stream_name = 'events_v3'" -c \
+     "SELECT sum(view_count), sum(cart_add_count), sum(purchase_count), max(updated_at) FROM scoreboard_v3"
    ```
 
-2. **Keep the old checkpoint.** Move it aside, do not delete it:
+3. **Keep the old checkpoint.** Move it aside, do not delete it:
 
    ```bash
-   docker compose exec spark mv /opt/kloudkart/checkpoints/events_v1 \
-     /opt/kloudkart/checkpoints/events_v1_retired_<yyyymmdd>
+   docker compose exec spark mv /opt/kloudkart/checkpoints/events_v3 \
+     /opt/kloudkart/checkpoints/events_v3_retired_<yyyymmdd>
    ```
 
-3. **Make the change.**
-   - Add `jobs/sql/004_scoreboard_v2.sql` with `CREATE TABLE IF NOT EXISTS
-     scoreboard_v2 (...)` in the new shape. The job runs every file in `jobs/sql/` on start
-     (except `002_queries.sql`), so it creates the table.
-   - Change `COUNTS`, `KEY` and `MEASURES` in `jobs/kloudkart/scoreboard.py`.
-   - Run the checks (`pre-commit run --all-files`) and the container tests.
 4. **Fill the new table for the day so far,** in one transaction, from `events`:
 
    ```bash
-   MSYS_NO_PATHCONV=1 docker compose exec -T -e SCOREBOARD_TABLE=scoreboard_v2 spark \
-     python3 /opt/kloudkart/jobs/rebuild_scoreboard.py
+   MSYS_NO_PATHCONV=1 docker compose exec -T spark python3 /opt/kloudkart/jobs/rebuild_scoreboard.py
    ```
 
-   It holds new batches off while it runs, checks itself against a fresh count, and prints
-   the row count and totals. If the check fails, it rolls everything back.
-5. **Start the job as a new stream:**
+   It creates the new table, holds new batches off while it runs, checks itself against a
+   fresh count, and prints the row count and totals. If the check fails, it rolls
+   everything back. The totals that both rules share (views, cart adds, purchases) must
+   equal the old table's totals from step 2.
+5. **Start the job** with the plain command from section 2 (log to
+   `logs/stream_events_v4.log`). It reads the files still in `landing/`. If the old
+   stream's last files were not archived yet, they are read again. That is safe: those
+   events are already stored, so they come out as duplicates and move nothing. Expect the
+   first batch to be large: it holds every file that landed during the switch.
+6. **Prove the switch counted nothing twice and skipped nothing,** once the feed is quiet:
 
    ```bash
-   MSYS_NO_PATHCONV=1 docker compose exec -T -e STREAM_NAME=events_v2 \
-     -e SCOREBOARD_TABLE=scoreboard_v2 spark spark-submit --master "local[2]" \
-     --conf spark.ui.showConsoleProgress=false /opt/kloudkart/jobs/stream_events.py \
-     >> logs/stream_events_v2.log 2>&1
+   MSYS_NO_PATHCONV=1 docker compose exec -T spark python3 /opt/kloudkart/jobs/reconcile.py --all
    ```
 
-   It reads the files still in `landing/`, including the last v1 batch's files that were not
-   archived yet. That is safe: those events are already stored, so they come out as
-   duplicates and move nothing.
-6. **Prove the switch counted nothing twice and skipped nothing:**
-
-   ```bash
-   MSYS_NO_PATHCONV=1 docker compose exec -T -e SCOREBOARD_TABLE=scoreboard_v2 spark \
-     python3 /opt/kloudkart/jobs/reconcile.py events_v1 events_v2
-   ```
-
-   It must print `balanced`: every file on disk is recorded by v1 or v2, the lines add up
-   across both, and every `scoreboard_v2` cell equals a fresh count of `events`. Also check
-   that `scoreboard` (v1) did not move after the switch time.
-
-   **Name every stream that has recorded files.** If another writer (for example the
-   baseline poller, `poller_v1`) processed files from the same folder, add its name too, or
-   its files show up as "not processed yet". List them first:
+   It must print `balanced`: every file on disk is recorded by some stream, the lines add
+   up across all of them, and every new scoreboard cell equals a fresh count of `events`.
+   Then check that the old table did not move after the switch, and that no file recorded
+   by two streams had its events written twice:
 
    ```bash
    docker compose exec -T db psql -U kloudkart -d kloudkart -c \
-     "SELECT stream_name, count(*) FROM processed_files GROUP BY 1"
+     "SELECT sum(view_count), sum(cart_add_count), sum(purchase_count), max(updated_at) FROM scoreboard_v3" -c \
+     "SELECT count(*) FROM (SELECT file_name FROM processed_files GROUP BY 1
+      HAVING count(*) > 1 AND sum(written_count) > max(written_count)) AS twice"
    ```
+
+   The first must match step 2; the second must be 0.
 7. **Delete nothing yet.** The retired checkpoint and the old table stay until the day's
    numbers are signed off.
-8. **From now on, start the job as `events_v2`** (the command in step 5). A plain start
-   uses the default name `events_v1`, whose checkpoint has been moved aside. The job
-   refuses that start on purpose: the database has batches for `events_v1` that the empty
-   checkpoint does not know about (see section 7).
 
-A rehearsal of this drill, with its timings and the full reconciliation, is in
+Drill 2 was done on 20 Dec 2026 on a live feed (`events_v2` to `events_v3`, adding device
+and units purchased): [evidence/drill2_live.md](evidence/drill2_live.md). An earlier
+rehearsal without a rule change is in
 [evidence/drill2_rehearsal.md](evidence/drill2_rehearsal.md).
 
 ## 7. When is it safe to delete a checkpoint?

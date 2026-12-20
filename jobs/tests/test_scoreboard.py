@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import pytest
+from psycopg import sql
 
 from kloudkart.db import connect
-from kloudkart.scoreboard import differences
+from kloudkart.scoreboard import DEFAULT_TABLE, differences, totals
 from kloudkart.sink import write_batch
 from rebuild_scoreboard import rebuild
 from tests.stage_rows import STREAM, stage_row
+
+LIVE = sql.Identifier(DEFAULT_TABLE)
 
 pytestmark = [pytest.mark.container, pytest.mark.usefixtures("test_schema")]
 
@@ -42,23 +45,46 @@ def test_live_scoreboard_matches_a_recount() -> None:
     """the cells the live job builds batch by batch, file by file, equal a count of events."""
     write_batch(MIXED_BATCH[:2], 0, STREAM)
     write_batch(MIXED_BATCH[2:], 1, STREAM)
-    assert differing_cells("scoreboard") == 0
+    assert differing_cells(DEFAULT_TABLE) == 0
+
+
+def test_devices_get_their_own_rows_and_units_add_up() -> None:
+    """drill 2's rule: one row per device, and units purchased sum the quantities."""
+    write_batch(
+        [
+            stage_row(quantity="3"),
+            stage_row(event_id="e-2", row_hash="h-2", device="android", quantity="2"),
+            stage_row(event_id="e-3", row_hash="h-3", device="android", event_type="view"),
+        ],
+        0,
+        STREAM,
+    )
+    with connect() as conn:
+        rows = conn.execute(
+            sql.SQL(
+                "SELECT device, view_count, purchase_count, units_purchased FROM {} ORDER BY device"
+            ).format(LIVE)
+        ).fetchall()
+        sums = conn.execute(totals(DEFAULT_TABLE)).fetchone()
+    assert rows == [("android", 1, 1, 2), ("ios", 0, 1, 3)]
+    assert sums == (1, 0, 2, 5)
+    assert differing_cells(DEFAULT_TABLE) == 0
 
 
 def test_rebuild_repairs_a_wrong_scoreboard() -> None:
     """a rebuild throws away whatever the table held and counts events again."""
     write_batch(MIXED_BATCH, 0, STREAM)
     with connect() as conn:
-        conn.execute(b"UPDATE scoreboard SET purchase_count = 99")
-    rows, sums = rebuild("scoreboard")
-    assert (rows, sums) == (3, (1, 1, 2))
-    assert differing_cells("scoreboard") == 0
+        conn.execute(sql.SQL("UPDATE {} SET purchase_count = 99").format(LIVE))
+    rows, sums = rebuild(DEFAULT_TABLE)
+    assert (rows, sums) == (3, (1, 1, 2, 2))
+    assert differing_cells(DEFAULT_TABLE) == 0
 
 
 def test_rebuild_fills_a_new_table() -> None:
     """drill 2: a new scoreboard table gets the full history from events in one go."""
     write_batch(MIXED_BATCH, 0, STREAM)
     with connect() as conn:
-        conn.execute(b"CREATE TABLE scoreboard_v2 (LIKE scoreboard INCLUDING ALL)")
-    assert rebuild("scoreboard_v2") == (3, (1, 1, 2))
-    assert differing_cells("scoreboard_v2") == 0
+        conn.execute(sql.SQL("CREATE TABLE scoreboard_next (LIKE {} INCLUDING ALL)").format(LIVE))
+    assert rebuild("scoreboard_next") == (3, (1, 1, 2, 2))
+    assert differing_cells("scoreboard_next") == 0

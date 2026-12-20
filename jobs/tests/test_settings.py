@@ -11,12 +11,13 @@ from kloudkart.settings import load_settings
 
 def test_defaults_match_the_container_paths(monkeypatch: pytest.MonkeyPatch) -> None:
     """with nothing set, the paths are the ones docker-compose.yml mounts."""
-    for name in ("LANDING_DIR", "CHECKPOINT_DIR", "STREAM_NAME"):
+    for name in ("LANDING_DIR", "CHECKPOINT_DIR", "STREAM_NAME", "SCOREBOARD_TABLE"):
         monkeypatch.delenv(name, raising=False)
     settings = load_settings()
     assert settings.landing_dir == Path("/opt/kloudkart/landing")
     assert settings.archive_dir == Path("/opt/kloudkart/landing/_archive")
-    assert settings.checkpoint_path == Path("/opt/kloudkart/checkpoints/events_v1")
+    assert settings.checkpoint_path == Path("/opt/kloudkart/checkpoints/events_v3")
+    assert settings.scoreboard_table == "scoreboard_v3"
 
 
 def test_new_stream_name_gets_its_own_checkpoint(monkeypatch: pytest.MonkeyPatch) -> None:

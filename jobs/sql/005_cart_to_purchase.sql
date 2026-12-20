@@ -1,6 +1,7 @@
 -- nana's "carts but no checkouts" signal: the live cart-to-purchase rate per category,
 -- next to that category's normal rate, with a flag when it drops well below normal.
--- it reads only the scoreboard, so it is cheap enough to refresh every few seconds.
+-- it reads only the scoreboard (summed over devices), so it is cheap enough to refresh
+-- every few seconds.
 -- the job runs this file on every start; create or replace keeps it in step with the code.
 CREATE OR REPLACE VIEW cart_to_purchase_live AS
 WITH recent AS (
@@ -10,7 +11,7 @@ WITH recent AS (
         category,
         sum(cart_add_count) AS cart_adds,
         sum(purchase_count) AS purchases
-    FROM scoreboard
+    FROM scoreboard_v3
     WHERE event_minute >= now() - interval '15 minutes'
     GROUP BY category
 ),
@@ -20,7 +21,7 @@ usual AS (
     SELECT
         category,
         sum(purchase_count)::numeric / nullif(sum(cart_add_count), 0) AS rate
-    FROM scoreboard
+    FROM scoreboard_v3
     WHERE
         event_minute >= now() - interval '7 days'
         AND event_minute < now() - interval '15 minutes'

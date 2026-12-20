@@ -2,8 +2,8 @@
 
 Kloud Kart's website drops a small CSV file of shopper events (views, cart adds, purchases)
 into a folder every few seconds. This project keeps PostgreSQL up to date with those events,
-including a live scoreboard per category, and proves three things about the numbers:
-nothing is counted twice, nothing is lost, and every row is accounted for.
+including a live scoreboard per category and device, and proves three things about the
+numbers: nothing is counted twice, nothing is lost, and every row is accounted for.
 
 ## How it works
 
@@ -34,13 +34,19 @@ Details in [docs/latency_report.md](docs/latency_report.md).
 | Table | What it holds | Key |
 |---|---|---|
 | `events` | one clean row per event | `(event_id, row_hash)` |
-| `scoreboard` | views, cart adds and purchases per minute and category | `(event_minute, category)` |
+| `scoreboard_v3` | the live scoreboard: views, cart adds, purchases and units purchased per minute, category and device | `(event_minute, category, device)` |
+| `scoreboard`, `scoreboard_v2` | the scoreboard before drill 2 (per minute and category); kept as the record, no longer moving | `(event_minute, category)` |
 | `quarantine` | rejected rows: exact text, file and reason | id |
 | `processed_batches` | one row per applied micro-batch | `(stream_name, batch_id)` |
 | `processed_files` | per file: lines, headers, written, duplicates, quarantined, commit time | `(stream_name, file_name)` |
 
 The job creates the tables and the `cart_to_purchase_live` view on start-up, from every file
 in [jobs/sql/](jobs/sql/) except `002_queries.sql` (ready-made queries for Nana's analyst).
+
+The scoreboard rule changed in drill 2 (20 Dec 2026), to add devices and units purchased.
+No change had been handed out for the drill, so this one was chosen as a realistic request.
+The live stream moved from `events_v2` to `events_v3`, with a new checkpoint and history
+rebuilt from `events`. See [docs/evidence/drill2_live.md](docs/evidence/drill2_live.md).
 
 ## Run it
 
@@ -69,13 +75,13 @@ You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, f
    ```
 
    `local[2]` matches the container's 2 CPUs. Settings are environment variables, passed
-   with `-e`: `STREAM_NAME` (default `events_v1`), `SCOREBOARD_TABLE` (`scoreboard`),
+   with `-e`: `STREAM_NAME` (default `events_v3`), `SCOREBOARD_TABLE` (`scoreboard_v3`),
    `TRIGGER_SECONDS` (5), `MAX_FILES_PER_TRIGGER` (50), `LATE_AFTER_MINUTES` (30).
 
    To stop it cleanly between two batches:
 
    ```powershell
-   docker compose exec spark touch /opt/kloudkart/checkpoints/events_v1.stop
+   docker compose exec spark touch /opt/kloudkart/checkpoints/events_v3.stop
    ```
 
    Starting, stopping, checking and recovering are in [docs/runbook.md](docs/runbook.md).
@@ -89,8 +95,8 @@ You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, f
 5. Check the numbers:
 
    ```powershell
-   docker compose exec spark python3 /opt/kloudkart/jobs/reconcile.py events_v1
-   docker compose exec spark python3 /opt/kloudkart/jobs/latency.py events_v1
+   docker compose exec spark python3 /opt/kloudkart/jobs/reconcile.py --all
+   docker compose exec spark python3 /opt/kloudkart/jobs/latency.py events_v3
    ```
 
 ## Other tools
@@ -98,13 +104,13 @@ You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, f
 | Command | What it does |
 |---|---|
 | `python jobs/explore_feed.py landing` | profiles the raw feed as text (no Spark needed) |
-| `jobs/reconcile.py <stream>` | files on disk against the tables, and the scoreboard against a recount; prints `balanced` or every difference |
+| `jobs/reconcile.py --all` (or stream names) | files on disk against the tables, and the scoreboard against a recount; prints `balanced` or every difference |
 | `jobs/latency.py <stream> [since] [until]` | landed-to-queryable time per file: median, 95th percentile, worst |
 | `jobs/canary.py` | drops a header-only file and times it to queryable; adds no event |
 | `jobs/freshness_alert.py` | emails on-call when a landed file waits over 30 s (run in its own container, with `--profile alerts` for Mailpit) |
 | `jobs/rebuild_scoreboard.py` | recounts a scoreboard table from events in one transaction (drill 2) |
 | `jobs/baseline_poller.py` | the plain-Python design without Spark, for the load test (ADR 0001) |
-| `tools/load_test.sh <stream> <container> <rate> <minutes> [--flash-sale]` | one load-test step: rate achieved, latency, CPU and memory |
+| `python tools/load_test.py <stream> <container> <rate> <minutes> [--flash-sale]` | one load-test step: rate achieved, latency, CPU and memory |
 
 ## Checks and tests
 
@@ -126,7 +132,7 @@ MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -T -e HOME=/tmp spark bash 
    cd /opt/kloudkart/jobs && python3 -m pytest -q -p no:cacheprovider tests'
 ```
 
-Last run: 99 passed in the container, 52 passed on the host.
+Last run: 101 passed in the container, 57 passed on the host.
 
 A clean copy cloned from GitHub was also run end to end: build, tests, a live feed, a
 re-upload, and a balanced reconciliation each time. See
@@ -147,7 +153,7 @@ jobs/                     mounted into the Spark container as /opt/kloudkart/job
 ├── kloudkart/            shared code: settings, feed shape, cleaning, scoreboard rule, database, batch writer
 ├── sql/                  tables, the cart-to-purchase view, Nana's queries
 └── tests/
-tools/load_test.sh        one load-test step
+tools/load_test.py        one load-test step
 docs/                     findings, decisions (ADRs), runbook, reports and evidence
 docker-compose.yml        the course's file, with two paths pointed at the resources folder
 ```

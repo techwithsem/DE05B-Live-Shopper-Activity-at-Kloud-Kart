@@ -3,28 +3,36 @@
 the live job adds each batch's new events with it, rebuild_scoreboard.py recounts a whole
 table with it, and reconcile.py checks the scoreboard against it. a change to how the
 scoreboard counts (drill 2) is made here and in the table's sql, and nowhere else.
+
+history of the rule (docs/evidence/drill2_live.md):
+- scoreboard and scoreboard_v2: per minute and category; views, cart adds, purchases.
+- scoreboard_v3, from 20 dec 2026: per minute, category and device, plus units purchased.
+  the older tables keep their old shape and stopped moving at the switch.
 """
 
 from __future__ import annotations
 
 from psycopg import sql
 
-DEFAULT_TABLE = "scoreboard"
+DEFAULT_TABLE = "scoreboard_v3"
 
-# how a set of events becomes scoreboard rows: one row per minute of event time and category.
-# the minute is cut in utc, so it never depends on a server's time zone.
+# how a set of events becomes scoreboard rows: one row per minute of event time, category
+# and device. the minute is cut in utc, so it never depends on a server's time zone. a
+# missing device gets its own row instead of being dropped, because the key cannot be empty.
 COUNTS = """
 SELECT
     date_trunc('minute', event_time, 'UTC') AS event_minute,
     category,
+    coalesce(device, 'unknown') AS device,
     count(*) FILTER (WHERE event_type = 'view') AS view_count,
     count(*) FILTER (WHERE event_type = 'add_to_cart') AS cart_add_count,
-    count(*) FILTER (WHERE event_type = 'purchase') AS purchase_count
+    count(*) FILTER (WHERE event_type = 'purchase') AS purchase_count,
+    coalesce(sum(quantity) FILTER (WHERE event_type = 'purchase'), 0) AS units_purchased
 FROM {events}
-GROUP BY 1, 2
+GROUP BY 1, 2, 3
 """
-KEY = ("event_minute", "category")
-MEASURES = ("view_count", "cart_add_count", "purchase_count")
+KEY = ("event_minute", "category", "device")
+MEASURES = ("view_count", "cart_add_count", "purchase_count", "units_purchased")
 
 # the events of the batch being written that were new to the events table
 NEW_IN_BATCH = sql.SQL("(SELECT * FROM stage WHERE outcome = 'written') AS new_events")

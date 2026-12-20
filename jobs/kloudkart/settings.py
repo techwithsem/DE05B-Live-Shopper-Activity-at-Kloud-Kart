@@ -74,7 +74,8 @@ def load_settings() -> Settings:
     return Settings(
         landing_dir=Path(_text("LANDING_DIR", "/opt/kloudkart/landing")),
         checkpoint_dir=Path(_text("CHECKPOINT_DIR", "/opt/kloudkart/checkpoints")),
-        stream_name=_plain_name("STREAM_NAME", "events_v1"),
+        # events_v3 since drill 2 on 20 dec 2026; events_v1 and events_v2 are retired streams
+        stream_name=_plain_name("STREAM_NAME", "events_v3"),
         scoreboard_table=_plain_name("SCOREBOARD_TABLE", DEFAULT_TABLE),
         trigger_seconds=_whole_number("TRIGGER_SECONDS", 5),
         max_files_per_trigger=_whole_number("MAX_FILES_PER_TRIGGER", 50),

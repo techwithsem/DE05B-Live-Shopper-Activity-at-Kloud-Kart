@@ -4,8 +4,8 @@ it empties the table and fills it again from every stored event, with the same r
 live job uses. batches are held off while it runs, so the result is exact, and it checks
 itself against a fresh count before it commits. run it in the container:
     docker compose exec spark python3 /opt/kloudkart/jobs/rebuild_scoreboard.py
-it rebuilds the table SCOREBOARD_TABLE names, "scoreboard" by default; for another table,
-add -e SCOREBOARD_TABLE=scoreboard_v2 after "exec".
+it rebuilds the table SCOREBOARD_TABLE names, the live table (scoreboard.DEFAULT_TABLE) by
+default; for another table, add -e SCOREBOARD_TABLE=<name> after "exec".
 """
 
 from __future__ import annotations

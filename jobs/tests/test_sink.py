@@ -23,7 +23,7 @@ def totals() -> tuple[object, ...]:
     """events, scoreboard purchases and quarantine rows, to compare before and after."""
     return (
         scalar(b"SELECT count(*) FROM events"),
-        scalar(b"SELECT coalesce(sum(purchase_count), 0) FROM scoreboard"),
+        scalar(b"SELECT coalesce(sum(purchase_count), 0) FROM scoreboard_v3"),
         scalar(b"SELECT count(*) FROM quarantine"),
     )
 

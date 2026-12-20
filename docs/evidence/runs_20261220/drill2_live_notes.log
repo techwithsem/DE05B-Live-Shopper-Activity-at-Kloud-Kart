@@ -1,0 +1,48 @@
+drill2 live feed start (normal, 90 min) 2026-12-20T14:33:47Z
+1 stop requested for events_v2 2026-12-20T14:53:54.392Z
+2026-12-20 14:54:04,757 INFO stop file found: stopping events_v2 between batches
+last v2 batch|127|2026-12-20 14:54:04.085606+00
+scoreboard_v2 totals at stop|1000784|156676|35044|2026-12-20 14:54:03.905519+00
+scoreboard v1 totals|971676|152201|34086|2026-12-20 08:38:58.699252+00
+2 retire events_v2 checkpoint 2026-12-20T14:54:22.763Z
+events_v1_retired_20261220
+events_v2_retired_20261220
+3 rebuild scoreboard_v3 (new rule: + device, + units purchased) 2026-12-20T14:54:37.463Z
+rebuilt scoreboard_v3 from events: 7259 rows; view_count 1000784, cart_add_count 156676, purchase_count 35044, units_purchased 48688
+3 rebuild done 2026-12-20T14:55:30.893Z
+4 start events_v3 (plain start, defaults) 2026-12-20T14:55:37.282Z
+5 mid-feed checks 2026-12-20T15:01:30.975Z
+v2 files committed after its stop|0
+scoreboard_v2 now|1000784|156676|35044|2026-12-20 14:54:03.905519+00
+scoreboard v1 now|971676|152201|34086|2026-12-20 08:38:58.699252+00
+files recorded by two streams|87
+of those, with events written twice|0
+drill2 live feed end 2026-12-20T16:03:51Z
+6 reconcile --all after the feed 2026-12-20T16:04:38.445Z
+stream events_v1, events_v2, events_v3, poller_v1: 16010 files on disk
+lines read            1395988
+  header lines        15756
+  events written      1302859
+  duplicates skipped  58055
+  quarantined         19318
+    bad_quantity        7147
+    resent_copy         4952
+    bad_event_time      3950
+    cut_short           3269
+balanced
+
+7 frozen and double-count checks 2026-12-20T16:06:18.590Z
+scoreboard_v2 now|1000784|156676|35044|2026-12-20 14:54:03.905519+00
+scoreboard v1 now|971676|152201|34086|2026-12-20 08:38:58.699252+00
+scoreboard_v3 now|1093236|171257|38366|53290|8726
+files per stream|events_v1|7451|666696
+files per stream|events_v2|447|35749
+files per stream|events_v3|1384|114026
+files per stream|poller_v1|6815|579517
+files recorded by two streams|87
+of those, with events written twice|0
+v2 files after its stop|0
+8 latency events_v3 after catch-up, 15:01:00 to 16:03:52 2026-12-20T16:06:19.816Z
+stream events_v3, 1251 files, window 2026-12-20T15:01:00Z to 2026-12-20T16:03:52Z
+landed to queryable: median 3.1 s, p95 5.4 s, worst 11.0 s
+files over 30 s: 0. the 30 s target held.

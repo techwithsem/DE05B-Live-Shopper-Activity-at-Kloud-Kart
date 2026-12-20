@@ -62,6 +62,9 @@ first and name them all.
 
 ## State after the drill
 
+**Superseded** later the same day by the live drill 2 (`events_v2` to `events_v3`):
+see [drill2_live.md](drill2_live.md). As it was at 09:35 UTC:
+
 - `events_v2` is the live stream, writing to `scoreboard_v2`.
 - `scoreboard` (v1) and the retired checkpoint `events_v1_retired_20261220` are kept, not
   deleted, as the record of the day before the switch.

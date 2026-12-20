@@ -10,7 +10,7 @@ requires-python = ">=3.10"
 [tool.ruff]
 line-length = 100
 target-version = "py310"
-src = ["jobs"]
+src = ["jobs", "tools"]
 # provided by the course and kept exactly as given
 extend-exclude = ["resources Module 05"]
 
@@ -32,7 +32,9 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "jobs/tests/**" = ["S101", "PLR2004", "INP001"]
+"tools/tests/**" = ["S101", "PLR2004", "INP001"]
 "jobs/*.py" = ["INP001"]
+"tools/*.py" = ["INP001"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -42,7 +44,7 @@ quote-style = "double"
 
 [tool.pylint.main]
 py-version = "3.10"
-source-roots = ["jobs"]
+source-roots = ["jobs", "tools"]
 ignore-paths = ["^resources Module 05/.*$"]
 fail-under = 10.0
 
@@ -59,21 +61,21 @@ max-statements = 40
 [tool.mypy]
 python_version = "3.10"
 strict = true
-mypy_path = "jobs"
+mypy_path = "jobs,tools"
 explicit_package_bases = true
 # every job runs inside the linux container, so check against linux
 platform = "linux"
 exclude = ["resources Module 05/"]
 
 [tool.bandit]
-exclude_dirs = ["jobs/tests", "resources Module 05", ".venv"]
+exclude_dirs = ["jobs/tests", "tools/tests", "resources Module 05", ".venv"]
 
 # pytest checks results with assert, so allow it in the test files only
 [tool.bandit.assert_used]
 skips = ["*/test_*.py", "*/conftest.py"]
 
 [tool.vulture]
-paths = ["jobs"]
+paths = ["jobs", "tools"]
 min_confidence = 80
 
 [tool.sqlfluff.core]
@@ -81,5 +83,5 @@ dialect = "postgres"
 max_line_length = 100
 
 [tool.pytest.ini_options]
-testpaths = ["jobs/tests"]
-pythonpath = ["jobs"]
+testpaths = ["jobs/tests", "tools/tests"]
+pythonpath = ["jobs", "tools"]

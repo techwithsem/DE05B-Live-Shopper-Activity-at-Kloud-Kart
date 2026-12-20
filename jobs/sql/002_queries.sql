@@ -8,12 +8,26 @@ SELECT
     sum(view_count) AS view_count,
     sum(cart_add_count) AS cart_add_count,
     sum(purchase_count) AS purchase_count,
+    sum(units_purchased) AS units_purchased,
     round(100.0 * sum(purchase_count) / nullif(sum(cart_add_count), 0), 1)
         AS purchases_per_100_cart_adds
-FROM scoreboard
+FROM scoreboard_v3
 WHERE event_minute >= now() - interval '1 hour'
 GROUP BY category
 ORDER BY category;
+
+-- 1b. the same hour per category and device (the drill 2 change)
+SELECT
+    category,
+    device,
+    sum(view_count) AS view_count,
+    sum(cart_add_count) AS cart_add_count,
+    sum(purchase_count) AS purchase_count,
+    sum(units_purchased) AS units_purchased
+FROM scoreboard_v3
+WHERE event_minute >= now() - interval '1 hour'
+GROUP BY category, device
+ORDER BY category ASC, device ASC;
 
 -- 2. a day's purchases for finance: how many, and the revenue that has a readable price
 SELECT

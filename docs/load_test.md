@@ -13,10 +13,13 @@ Raw outputs of every run quoted here: `docs/evidence/runs_20261220/`.
 | Generator | the course's `event_generator.py --rate <n>`, on the laptop, writing to `./landing` |
 | Checkpoint (Spark) | Docker volume (ADR 0005) |
 
-- **Repeatable:** each step is one command, `tools/load_test.sh <stream> <container> <rate> 3
-  [--flash-sale]`. It drives the generator for 3 minutes, waits 30 s, then prints the rate
+- **Repeatable:** each step is one command, `python tools/load_test.py <stream> <container>
+  <rate> 3 [--flash-sale]`. It drives the generator for 3 minutes, waits 30 s, then prints the rate
   achieved (from the generator), latency for the step's window (`jobs/latency.py`), and the
-  container's CPU and memory, sampled every 5 s with `docker stats`.
+  container's CPU and memory, sampled every 5 s with `docker stats`. The steps below were
+  run with an earlier shell version of the same tool (`tools/load_test.sh`). It was
+  replaced by the Python version afterwards. The steps are the same; that version has not
+  been used for a measurement yet.
 - **CPU** is in CPUs: 2.00 means both of the container's CPUs were fully used. A peak just
   above 2.00 is a sampling artefact of `docker stats`.
 - **Latency** is per file, landed to queryable. Where a step left a backlog, latency was

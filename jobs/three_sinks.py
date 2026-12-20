@@ -42,7 +42,7 @@ CREATE TABLE keyed_events (event_id text, row_hash text, PRIMARY KEY (event_id, 
 """
 APPEND = "INSERT INTO append_events VALUES (%s, %s)"
 KEYED = "INSERT INTO keyed_events VALUES (%s, %s) ON CONFLICT DO NOTHING"
-OUR_SCOREBOARD = "SELECT sum(view_count + cart_add_count + purchase_count) FROM scoreboard"
+OUR_SCOREBOARD = "SELECT sum(view_count + cart_add_count + purchase_count) FROM scoreboard_v3"
 
 
 def file_rows(path: Path, name: str, late_after_minutes: int) -> list[Row]:

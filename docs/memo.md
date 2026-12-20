@@ -67,6 +67,11 @@ queue.
 - **New: "carts but no checkouts".** For each category, the last 15 minutes' purchases per
   100 cart adds sit next to the usual rate, with a flag when purchases fall under half of
   usual. That is last month's missed promotion problem, shown while it happens.
+- **New: the scoreboard by device, with units bought.** Each minute and category is now
+  split by device (Android, iPhone, desktop, mobile web), and shows the number of items
+  bought, not only the number of purchases. The whole day so far was recounted under the
+  new layout. The switch paused the scoreboard for about 5 minutes on 20 December. No
+  event was lost or counted twice: every row was checked afterwards.
 - **If the system stops,** the on-call engineer gets an email within about 45 seconds,
   and one more when it is back.
 

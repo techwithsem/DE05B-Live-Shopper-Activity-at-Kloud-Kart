@@ -6,7 +6,8 @@ from nothing: no database tables, no checkpoint, no feed files.
 ## How it was run
 
 - The repository was cloned from GitHub at commit `d939905` into an empty folder outside
-  the project.
+  the project. That commit is `ad6693a` since the history was rewritten (see the evidence
+  index); its files are unchanged.
 - It ran as a separate Docker project (`de05bfresh`). It had its own new database, its
   own new checkpoint volume and its own landing folder, so the day's data in the main
   project was not touched.

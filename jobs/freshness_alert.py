@@ -4,7 +4,7 @@ freshness lag = now minus the landing time of the oldest file that has landed bu
 yet in the tables. when nothing is waiting the lag is 0, so a quiet feed never raises a
 false alarm. the alert fires after 2 checks in a row over 30 seconds, reminds at most every
 15 minutes while it lasts, and clears after 2 checks in a row back under. the reasons for
-these numbers are in docs/decisions/0006-freshness-alert.md.
+these numbers are in docs/decisions/ADR-06-freshness-alert.md.
 
 run it in its own container, so it never uses spark's 2 cpus:
     docker compose --profile alerts up -d

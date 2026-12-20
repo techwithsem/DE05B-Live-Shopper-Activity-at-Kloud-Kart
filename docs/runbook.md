@@ -25,7 +25,7 @@ The job (stream name `events_v3` since drill 2) remembers where it is in a **che
 folder, `/opt/kloudkart/checkpoints/events_v3`
 inside the `spark` container. That folder lives on a Docker volume (`spark_checkpoints`,
 set by `CHECKPOINT_DIR=spark_checkpoints` in `.env`), not in the project folder: on the
-OneDrive project folder every restart took over a minute (ADR 0005). Look at it with
+OneDrive project folder every restart took over a minute (ADR 05). Look at it with
 `docker compose exec spark ls /opt/kloudkart/checkpoints/events_v3`. The database also
 remembers every batch it applied (`processed_batches`) and every event it stored, so a
 batch or a file that arrives twice is never counted twice.
@@ -193,15 +193,16 @@ stay untouched as the record of the day so far. Below, "old" is the stream runni
 1. **Prepare the change while the old job keeps running.** The job loads its code once, at
    start, so editing files does not disturb it. Preparing first keeps the gap in the
    scoreboard short.
-   - Add `jobs/sql/00N_scoreboard_v4.sql` with `CREATE TABLE IF NOT EXISTS scoreboard_v4
-     (...)` in the new shape. Every file in `jobs/sql/` except `*_queries.sql` runs in
-     name order on start, so give it a number below the view file
-     (`005_cart_to_purchase.sql`), or rename the view file to come after it.
+   - Add the new table as `jobs/sql/004_scoreboard_v4.sql` (`CREATE TABLE IF NOT EXISTS
+     scoreboard_v4 (...)` in the new shape), and move the view file one number up, to
+     `005_cart_to_purchase.sql` (`git mv`). Every file in `jobs/sql/` except
+     `*_queries.sql` runs in name order on start, and the view reads the new table, so the
+     view file must come last. Keep the numbers without gaps.
    - In `jobs/kloudkart/scoreboard.py`, change `COUNTS`, `KEY`, `MEASURES`, and
      `DEFAULT_TABLE` to `scoreboard_v4`. In `jobs/kloudkart/settings.py`, change the default
      `STREAM_NAME` to `events_v4`. A plain start then uses the new names, and nobody has
      to remember an `-e` flag.
-   - Point the view (`005_cart_to_purchase.sql`) and Nana's queries (`002_queries.sql`) at
+   - Point the view (`005_cart_to_purchase.sql` after the move) and Nana's queries (`002_queries.sql`) at
      the new table.
    - Run the checks (`pre-commit run --all-files`) and the container tests (README).
 2. **Stop the old job cleanly** (section 2, stop file, with the old name). Wait for the log

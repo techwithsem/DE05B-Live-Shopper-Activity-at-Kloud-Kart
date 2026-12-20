@@ -1,4 +1,4 @@
-# ADR 0004: How late events are handled
+# ADR 04: How late events are handled
 
 - **Status:** accepted, 20 Dec 2026.
 - **Decision owner:** the data engineer on the Kloud Kart live feed.
@@ -31,7 +31,7 @@ already be on Nana's screen. Finance wants a day's purchases to be complete.
 - **30 minutes** sits in the empty gap between 2-to-30-minute stragglers and hours-late
   events, so the flag does not depend on the exact number: anything from 30 minutes to
   2 hours gives the same 272 rows.
-- No Spark watermark: the job keeps no state in Spark (ADR 0002), so there is nothing to
+- No Spark watermark: the job keeps no state in Spark (ADR 02), so there is nothing to
   expire.
 
 ## Alternatives considered

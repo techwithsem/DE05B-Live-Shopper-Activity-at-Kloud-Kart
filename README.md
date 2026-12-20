@@ -54,7 +54,7 @@ You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, f
 
 1. Copy the example settings and set **one** strong password in both `POSTGRES_PASSWORD`
    and `PGPASSWORD`. Add `COHORT=<your cohort>`, and set `CHECKPOINT_DIR=spark_checkpoints`
-   so the checkpoint lives on a Docker volume (ADR 0005: on the OneDrive folder a restart
+   so the checkpoint lives on a Docker volume (ADR 05: on the OneDrive folder a restart
    took 98 s, on the volume 16 to 20 s). `.env` is never committed.
 
    ```powershell
@@ -109,7 +109,7 @@ You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, f
 | `jobs/canary.py` | drops a header-only file and times it to queryable; adds no event |
 | `jobs/freshness_alert.py` | emails on-call when a landed file waits over 30 s (run in its own container, with `--profile alerts` for Mailpit) |
 | `jobs/rebuild_scoreboard.py` | recounts a scoreboard table from events in one transaction (drill 2) |
-| `jobs/baseline_poller.py` | the plain-Python design without Spark, for the load test (ADR 0001) |
+| `jobs/baseline_poller.py` | the plain-Python design without Spark, for the load test (ADR 01) |
 | `python tools/load_test.py <stream> <container> <rate> <minutes> [--flash-sale]` | one load-test step: rate achieved, latency, CPU and memory |
 
 ## Checks and tests
@@ -169,6 +169,6 @@ rest from the environment. No connection string is built or printed.
 - **The queue stretch (Kafka) was skipped.** The laptop had under 1 GB free on C: and
   9.7 GB of memory for Docker, already shared by the Spark container (4 GB) and the
   database. A message broker on top would not have fit with room to measure fairly.
-  ADR 0001 says when a queue would change the verdict.
-- **The row-by-row writer was not built or timed.** ADR 0002 rejects it on round trips
+  ADR 01 says when a queue would change the verdict.
+- **The row-by-row writer was not built or timed.** ADR 02 rejects it on round trips
   per batch; that figure is arithmetic, not a measurement.

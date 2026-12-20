@@ -1,4 +1,4 @@
-"""the simpler design, actually run: a plain python loop with no spark (adr 0001).
+"""the simpler design, actually run: a plain python loop with no spark (adr 01).
 
 every few seconds it lists the landing folder, reads the new files with the csv module,
 cleans them with the same rules, and writes them with the same sql as the spark job, one

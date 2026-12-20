@@ -1,4 +1,4 @@
-# ADR 0001: Is Spark justified at this volume?
+# ADR 01: Is Spark justified at this volume?
 
 - **Status:** decided 20 Dec 2026, from the load test (`docs/load_test.md`).
 - **Decision owner:** the data engineer on the Kloud Kart live feed.

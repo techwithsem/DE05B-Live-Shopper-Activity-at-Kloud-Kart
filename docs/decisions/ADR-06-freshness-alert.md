@@ -1,4 +1,4 @@
-# ADR 0006: The freshness alert
+# ADR 06: The freshness alert
 
 - **Status:** accepted, 20 Dec 2026. Demonstrated firing and clearing (see "Evidence").
 - **Decision owner:** the data engineer on the Kloud Kart live feed.

@@ -5,7 +5,7 @@ to carts but stopped buying. This improvement shows that signal while it happens
 
 ## What it does
 
-A database view, `cart_to_purchase_live` (`jobs/sql/003_cart_to_purchase.sql`), gives one
+A database view, `cart_to_purchase_live` (`jobs/sql/004_cart_to_purchase.sql`), gives one
 row per category:
 
 | Column | Meaning |
@@ -22,7 +22,7 @@ updates the view on every start.
 
 - **It reads only the scoreboard,** about 4 rows per minute, so it costs almost nothing to
   refresh every few seconds, even in a flash sale. It also inherits the scoreboard's
-  guarantees: re-uploads and replays never inflate it (ADR 0003).
+  guarantees: re-uploads and replays never inflate it (ADR 03).
 - **15 minutes:** on today's normal feed a category gets 558 to 800 cart adds in 15 minutes,
   and 20 to 26 of every 100 become purchases (scoreboard, 07:04 to 07:14 UTC, 20 Dec). That
   is plenty to judge. Quieter hours of a real day will have far fewer, and 15 minutes keeps
@@ -30,7 +30,7 @@ updates the view on every start.
 - **At least 20 cart adds:** a quiet category with 3 cart adds and 0 purchases is not news.
 - **Under half of usual:** a promotion can change the rate a little. Half is the "something
   is broken" line: a payment page failing, a price wrong at checkout, an out-of-stock item.
-- **Late events count where they belong** (ADR 0004), so a minute's rate can still improve
+- **Late events count where they belong** (ADR 04), so a minute's rate can still improve
   when late purchases arrive. The flag can clear by itself.
 
 ## Evidence

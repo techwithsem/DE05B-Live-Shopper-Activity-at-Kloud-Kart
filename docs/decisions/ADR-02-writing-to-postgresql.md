@@ -1,4 +1,4 @@
-# ADR 0002: How the job writes to PostgreSQL
+# ADR 02: How the job writes to PostgreSQL
 
 - **Status:** accepted, 20 Dec 2026. Running in stream `events_v1`.
 - **Decision owner:** the data engineer on the Kloud Kart live feed.

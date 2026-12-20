@@ -39,7 +39,7 @@ the time until someone restarts it, and the freshness alert covers that case.
 | **Normal feed, 10 min, checkpoint on a Docker volume (07:03:08 to 07:13:12): the chosen setup** | **200** | **3.3 s** | **5.5 s** | **8.1 s** | **0** | `latency.py` |
 | Canary, quiet feed | 1 | 3.5 s, 2.5 s | | | 0 | `canary.py` |
 | Kill test window: job killed mid-batch at 06:57:15, restarted at 06:57:33 (06:55:40 to 06:59:45) | 80 | 93.3 s | 173.9 s | 183.8 s | 80 | `latency.py` |
-| Alert demo: job stopped on purpose at 07:15:48 for 56 s | see ADR 0006 | | | | | Mailpit |
+| Alert demo: job stopped on purpose at 07:15:48 for 56 s | see ADR 06 | | | | | Mailpit |
 
 The backlog run at the start (895 files that had waited about an hour before the job first
 started) is not a latency measurement, so it is left out.
@@ -56,7 +56,7 @@ Spark's own timing showed why: finding new files took 0.28 s per batch for batch
 and 3.9 s per batch from batch 100 on. From batch 100, Spark clears checkpoint files older
 than 100 batches, which means listing about 200 files per folder. On the OneDrive shared
 folder that takes 1.1 to 1.4 s per folder, on a Docker volume 0.0016 s. The decision and the
-move are in ADR 0005.
+move are in ADR 05.
 
 ## What happens during a crash (kill test)
 
@@ -74,7 +74,7 @@ move are in ADR 0005.
 
 Files that landed during the outage waited for the restart, which is why that window's
 numbers are high. Freshness during an outage depends on how fast a person restarts the job.
-That is what the freshness alert is for (ADR 0006).
+That is what the freshness alert is for (ADR 06).
 
 ## Verdict
 

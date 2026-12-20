@@ -29,7 +29,7 @@ CREATE INDEX IF NOT EXISTS events_event_time_idx ON events (event_time);
 
 -- nana's first scoreboard: one row per minute of event time and category. it only ever
 -- moved by events that were new to the events table. retired in drill 2: the live
--- scoreboard is scoreboard_v3 (004_scoreboard_v3.sql); this table stays as the record.
+-- scoreboard is scoreboard_v3 (003_scoreboard_v3.sql); this table stays as the record.
 CREATE TABLE IF NOT EXISTS scoreboard (
     event_minute timestamptz NOT NULL,
     category text NOT NULL,

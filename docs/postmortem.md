@@ -82,7 +82,7 @@ skipped with `batch 138 was applied before`. Both paths are covered by `test_sin
 
 | # | Action | Owner | Status |
 |---|---|---|---|
-| 1 | Move the checkpoint to a Docker volume (ADR 0005) | data engineer on the feed | **Done** 07:02. Restarts now take 16 to 20 s. |
+| 1 | Move the checkpoint to a Docker volume (ADR 05) | data engineer on the feed | **Done** 07:02. Restarts now take 16 to 20 s. |
 | 2 | Refuse to start when the checkpoint is behind the database (lost, or an old copy) | data engineer on the feed | **Done**. Tested in `test_stream_events.py`. |
 | 3 | A clean stop between batches (stop file) for planned restarts | data engineer on the feed | **Done**. Used at 07:01:52 (stopped in 2.4 s) and in the alert demo. |
 | 4 | Run the freshness alert all the time, not just for demos | data engineer on the feed | Open. Needs a long-running service in the compose file. |

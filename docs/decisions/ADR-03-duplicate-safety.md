@@ -1,4 +1,4 @@
-# ADR 0003: How raw events and scoreboard counts stay duplicate-safe
+# ADR 03: How raw events and scoreboard counts stay duplicate-safe
 
 - **Status:** accepted, 20 Dec 2026. Replaces a first version keyed on `event_id` alone,
   which the data proved wrong before it went live.
@@ -22,7 +22,7 @@ flash-sale events were thrown away as "duplicates" in a dry run.
 
 ## Decision
 
-Three protections, all inside the batch's one transaction (ADR 0002):
+Three protections, all inside the batch's one transaction (ADR 02):
 
 1. **Batch claim.** `processed_batches` has the key (`stream_name`, `batch_id`). A batch
    whose claim already exists is skipped as a whole. This handles Spark's own replays.

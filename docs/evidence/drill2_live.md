@@ -10,7 +10,7 @@ container on the same laptop (Intel i5-8265U, 15.8 GB).
 - Feed: [runs_20261220/gen_drill2_live.log](runs_20261220/gen_drill2_live.log).
 
 **Why** this approach was chosen over the alternatives:
-[ADR 0007](../decisions/0007-changing-the-scoreboard-rule.md).
+[ADR 05 (part 2)](../decisions/ADR-05-landing-folder-checkpoint-and-trigger.md).
 
 ## The change
 
@@ -23,7 +23,7 @@ was chosen. It changes both the key and the measures, so the old table cannot ho
 | Counts | views, cart adds, purchases | views, cart adds, purchases, **units purchased** |
 
 **Code.** The rule changed in `jobs/kloudkart/scoreboard.py`, with the new table in
-`jobs/sql/004_scoreboard_v3.sql`. The view and Nana's queries now read the new table.
+`jobs/sql/003_scoreboard_v3.sql`. The view and Nana's queries now read the new table.
 
 **Defaults.** The default stream name (`events_v3`) and table (`scoreboard_v3`) changed in
 code, so a plain start uses them.
@@ -51,7 +51,7 @@ kept processing the live feed. It loads its code only at start.
 | 16:03:51 | feed ended | 1,770 files, 143,261 rows |
 | 16:04:38 | `reconcile.py --all` | **balanced** |
 
-**Gap in the scoreboard:** 4 min 50 s, from 14:54:04 to 14:58:54. ADR 0007 breaks it down.
+**Gap in the scoreboard:** 4 min 50 s, from 14:54:04 to 14:58:54. ADR 05 (part 2) breaks it down.
 Files kept landing during the gap, and none was lost.
 
 ## Proof

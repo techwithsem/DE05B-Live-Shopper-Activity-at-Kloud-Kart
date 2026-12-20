@@ -79,3 +79,17 @@ CREATE TABLE IF NOT EXISTS processed_files (
     PRIMARY KEY (stream_name, file_name),
     CHECK (line_count = header_count + written_count + duplicate_count + quarantined_count)
 );
+
+-- where a topic stream has read up to: the next offset to read in each partition, moved in
+-- the same transaction as the batch that read up to it (adr 06). spark's checkpoint holds
+-- the same position, but this copy outlives a checkpoint: a new stream can start exactly
+-- where an old one stopped (RESUME_FROM), and the alert can measure a topic stream's lag.
+CREATE TABLE IF NOT EXISTS topic_offsets (
+    stream_name text NOT NULL,
+    topic text NOT NULL,
+    topic_partition integer NOT NULL,
+    next_offset bigint NOT NULL CHECK (next_offset >= 0),
+    batch_id bigint NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (stream_name, topic, topic_partition)
+);

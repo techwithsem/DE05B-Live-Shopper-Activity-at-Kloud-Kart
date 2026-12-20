@@ -8,9 +8,13 @@ from typing import TYPE_CHECKING
 import pytest
 
 from kloudkart.clean import clean_lines
+from kloudkart.positions import stream_position
 from kloudkart.settings import Settings, TopicSettings
+from kloudkart.sink import write_batch
 from kloudkart.topic import message_columns, topic_options
-from stream_events import read_source
+from stream_events import batch_writer, read_source
+from tests.checkpoint_files import write_plan
+from tests.stage_rows import stage_row
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -64,7 +68,7 @@ def test_a_clean_message_cleans_like_a_file_line(spark: SparkSession) -> None:
 
 def test_topic_options_read_from_the_start_and_fail_on_loss() -> None:
     """a new checkpoint starts at the oldest kept message; lost messages stop the job."""
-    options = topic_options(TopicSettings("redpanda:9092", "shopper-events", 5000))
+    options = topic_options(TopicSettings("redpanda:9092", "shopper-events", 5000, ""))
     assert options["startingOffsets"] == "earliest"
     assert options["failOnDataLoss"] == "true"
     assert options["subscribe"] == "shopper-events"
@@ -79,3 +83,25 @@ def test_the_job_reads_the_source_its_name_says(
     lines = read_source(spark, settings)
     assert lines.isStreaming
     assert lines.columns == ["raw_line", "file_name", "landed_at"]
+
+
+@pytest.mark.usefixtures("test_schema")
+def test_a_topic_batch_records_where_it_ends(spark: SparkSession, tmp_path: Path) -> None:
+    """the writer takes the batch's end from spark's plan and keeps it with the batch."""
+    settings = Settings(tmp_path, tmp_path, "kafka_t", "scoreboard_v3", 5, 50, 30)
+    write_plan(settings.checkpoint_path, 0, '{"shopper-events":{"0":1,"1":0}}')
+    rows = spark.createDataFrame([message(LINE.encode(), [])], MESSAGE_SCHEMA)
+    batch_writer(settings)(clean_lines(rows.select(*message_columns()), 30), 0)
+    assert stream_position("kafka_t") == {"shopper-events": {"0": 1, "1": 0}}
+
+
+@pytest.mark.usefixtures("test_schema")
+def test_a_resumed_stream_starts_at_the_old_position(
+    spark: SparkSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """with RESUME_FROM, the new stream's start is the old one's position, recorded at once."""
+    write_batch([stage_row()], 0, "kafka_old", positions=[("shopper-events", 0, 5)])
+    monkeypatch.setenv("RESUME_FROM", "kafka_old")
+    settings = Settings(tmp_path, tmp_path, "kafka_new", "scoreboard_v3", 5, 50, 30)
+    assert read_source(spark, settings).isStreaming
+    assert stream_position("kafka_new") == {"shopper-events": {"0": 5}}

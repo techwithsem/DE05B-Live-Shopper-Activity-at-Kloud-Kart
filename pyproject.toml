@@ -80,6 +80,11 @@ explicit_package_bases = true
 platform = "linux"
 exclude = ["resources Module 05/"]
 
+# kafka-python ships no type information, so its names are treated as untyped
+[[tool.mypy.overrides]]
+module = ["kafka", "kafka.*"]
+ignore_missing_imports = true
+
 [tool.bandit]
 exclude_dirs = ["jobs/tests", "tools/tests", "resources Module 05", ".venv"]
 

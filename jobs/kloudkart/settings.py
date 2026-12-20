@@ -95,11 +95,16 @@ def load_settings() -> Settings:
 
 @dataclass(frozen=True)
 class TopicSettings:
-    """where a topic stream finds the broker and the topic, and how much it takes at once."""
+    """where a topic stream finds the broker and the topic, and how much it takes at once.
+
+    resume_from names an old topic stream: a new stream with no checkpoint yet then starts
+    at the position the old one recorded, instead of at the oldest message kept.
+    """
 
     bootstrap: str
     topic: str
     max_offsets_per_trigger: int
+    resume_from: str
 
 
 def load_topic_settings() -> TopicSettings:
@@ -110,4 +115,6 @@ def load_topic_settings() -> TopicSettings:
         topic=_text("KAFKA_TOPIC", "shopper-events"),
         # about the lines of the 50 files a folder batch may take, so batches are alike
         max_offsets_per_trigger=_whole_number("MAX_OFFSETS_PER_TRIGGER", 5000),
+        # a stream name, so held to the same plain form; empty means "not resuming"
+        resume_from=_plain_name("RESUME_FROM", "") if _text("RESUME_FROM", "") else "",
     )

@@ -87,3 +87,29 @@ def test_a_scoreboard_changed_by_hand_is_caught(
         conn.execute("UPDATE scoreboard_v3 SET view_count = view_count + 1")
     assert reconcile.main(["--all"]) == 1
     assert "1 scoreboard_v3 cell(s) differ from a recount of events" in capsys.readouterr().out
+
+
+def test_a_folder_file_read_by_two_streams_counts_once(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """a new checkpoint may read a file the old stream had not archived; it reads it whole."""
+    name = "events_000001_a.csv"
+    write_batch([stage_row(file_name=name)], 0, "events_old")
+    write_batch([stage_row(file_name=name)], 0, "events_new")
+    monkeypatch.setenv("STREAM_NAME", "events_new")
+    assert reconcile.reconcile(["--all"], load_settings(), {name: 1}, "on disk") == 0
+    assert capsys.readouterr().out.endswith("balanced\n")
+
+
+def test_a_topic_batch_split_over_two_streams_adds_up(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """a resumed stream reads the rest of a batch the old one began; a re-read shows double."""
+    name = "events_000001_a.csv"
+    write_batch([stage_row(file_name=name)], 0, "kafka_old")
+    rest = [stage_row(file_name=name, event_id="e-2", row_hash="content-2")]
+    write_batch(rest, 0, "kafka_new")
+    monkeypatch.setenv("STREAM_NAME", "kafka_new")
+    assert reconcile.reconcile(["--all"], load_settings(), {name: 2}, "on the topic") == 0
+    assert reconcile.reconcile(["--all"], load_settings(), {name: 1}, "on the topic") == 1
+    assert f"{name}: 1 lines on the topic, 2 were read" in capsys.readouterr().out

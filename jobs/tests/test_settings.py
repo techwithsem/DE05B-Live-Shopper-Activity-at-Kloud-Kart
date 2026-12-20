@@ -74,3 +74,18 @@ def test_a_kafka_stream_reads_the_topic(monkeypatch: pytest.MonkeyPatch) -> None
     )
     monkeypatch.setenv("STREAM_NAME", "events_v4")
     assert load_settings().source == "folder"
+
+
+def test_a_topic_stream_resumes_only_when_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    """without RESUME_FROM a new topic stream starts at the oldest message kept."""
+    monkeypatch.delenv("RESUME_FROM", raising=False)
+    assert not load_topic_settings().resume_from
+    monkeypatch.setenv("RESUME_FROM", "kafka_v1")
+    assert load_topic_settings().resume_from == "kafka_v1"
+
+
+def test_odd_resume_from_names_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """RESUME_FROM is a stream name that reaches the sql, so it is held to the same form."""
+    monkeypatch.setenv("RESUME_FROM", "kafka_v1; drop table events")
+    with pytest.raises(ValueError, match="RESUME_FROM"):
+        load_topic_settings()

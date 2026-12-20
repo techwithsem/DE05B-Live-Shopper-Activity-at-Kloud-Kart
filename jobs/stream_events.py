@@ -17,9 +17,10 @@ from typing import TYPE_CHECKING
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from kloudkart.checkpoint import last_planned_batch
+from kloudkart.checkpoint import last_planned_batch, planned_offsets
 from kloudkart.clean import as_text, clean_lines
 from kloudkart.db import connect, create_tables
+from kloudkart.positions import resume_position
 from kloudkart.schema import SPARK_FILE_GLOB
 from kloudkart.session import start_spark
 from kloudkart.settings import Settings, load_settings, load_topic_settings
@@ -91,18 +92,26 @@ def read_landing(spark: SparkSession, settings: Settings) -> DataFrame:
     )
 
 
-def read_topic(spark: SparkSession) -> DataFrame:
+def read_topic(spark: SparkSession, settings: Settings) -> DataFrame:
     """follow the topic; every message becomes one row, shaped like a line from a file.
 
-    spark keeps its position in the topic, an offset per partition, in the checkpoint.
+    spark keeps its position in the topic, an offset per partition, in the checkpoint, and
+    each batch also records it in the database. with RESUME_FROM, a new stream starts at
+    the position an old stream recorded; spark uses a starting position only while the
+    checkpoint is empty, so a restart always carries on from the checkpoint.
 
     Returns:
         a streaming frame with the same three columns read_landing gives.
     """
     topic = load_topic_settings()
+    options = topic_options(topic)
+    if topic.resume_from:
+        start = resume_position(settings.stream_name, topic.resume_from)
+        options["startingOffsets"] = start
+        LOG.info("RESUME_FROM=%s: a new checkpoint starts at %s", topic.resume_from, start)
     return (
         spark.readStream.format("kafka")
-        .options(**topic_options(topic))
+        .options(**options)
         .option("maxOffsetsPerTrigger", topic.max_offsets_per_trigger)
         .load()
         .select(*message_columns())
@@ -112,7 +121,7 @@ def read_topic(spark: SparkSession) -> DataFrame:
 def read_source(spark: SparkSession, settings: Settings) -> DataFrame:
     """read the feed from the folder, or from the topic for a stream named kafka_..."""
     if settings.source == "kafka":
-        return read_topic(spark)
+        return read_topic(spark, settings)
     return read_landing(spark, settings)
 
 
@@ -120,9 +129,18 @@ def batch_writer(settings: Settings) -> Callable[[DataFrame, int], None]:
     """build the function spark calls once for every micro-batch."""
 
     def write(batch: DataFrame, batch_id: int) -> None:
-        """bring the batch to the driver as text and write it in one transaction."""
+        """bring the batch to the driver as text and write it in one transaction.
+
+        a topic batch also records where it ends in each partition, read from the plan
+        spark wrote before running it, so a replay records the same numbers.
+        """
         rows = [tuple(row) for row in as_text(batch, STAGE_COLUMN_NAMES).collect()]
-        write_batch(rows, batch_id, settings.stream_name, settings.scoreboard_table)
+        positions = (
+            planned_offsets(settings.checkpoint_path, batch_id)
+            if settings.source == "kafka"
+            else []
+        )
+        write_batch(rows, batch_id, settings.stream_name, settings.scoreboard_table, positions)
 
     return write
 

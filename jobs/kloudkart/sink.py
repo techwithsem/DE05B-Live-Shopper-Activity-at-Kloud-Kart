@@ -51,6 +51,8 @@ STAGE_COLUMNS = (
 STAGE_COLUMN_NAMES = tuple(name for name, _ in STAGE_COLUMNS)
 
 Row = Sequence[str | None]
+# a topic batch's end in one partition: (topic, partition, next offset to read)
+Position = tuple[str, int, int]
 
 CLAIM_BATCH = """
 INSERT INTO processed_batches (stream_name, batch_id, line_count)
@@ -222,6 +224,18 @@ ON CONFLICT (stream_name, file_name) DO UPDATE SET
     quarantined_count = processed_files.quarantined_count + excluded.quarantined_count
 """
 
+# where a topic stream has read up to, moved in the batch's own transaction, so the
+# recorded position is never ahead of, or behind, what the tables hold. greatest() keeps
+# it from moving back, which a replayed batch could otherwise try.
+RECORD_POSITION = """
+INSERT INTO topic_offsets (stream_name, topic, topic_partition, next_offset, batch_id)
+VALUES (%(stream)s, %(topic)s, %(partition)s, %(offset)s, %(batch)s)
+ON CONFLICT (stream_name, topic, topic_partition) DO UPDATE SET
+    next_offset = greatest(topic_offsets.next_offset, excluded.next_offset),
+    batch_id = excluded.batch_id,
+    updated_at = now()
+"""
+
 COUNT_OUTCOMES = """
 SELECT outcome, count(*) FROM stage GROUP BY outcome ORDER BY outcome
 """
@@ -268,9 +282,16 @@ def _sort_rows(cur: Cursor[TupleRow], params: dict[str, object]) -> None:
 
 
 def write_batch(
-    rows: Sequence[Row], batch_id: int, stream_name: str, scoreboard_table: str = DEFAULT_TABLE
+    rows: Sequence[Row],
+    batch_id: int,
+    stream_name: str,
+    scoreboard_table: str = DEFAULT_TABLE,
+    positions: Sequence[Position] = (),
 ) -> None:
-    """apply one micro-batch in a single transaction, or skip it if it was applied before."""
+    """apply one micro-batch in a single transaction, or skip it if it was applied before.
+
+    positions is where a topic batch ends in each partition; a folder batch has none.
+    """
     if not rows:
         return
     params: dict[str, object] = {"stream": stream_name, "batch": batch_id, "lines": len(rows)}
@@ -283,5 +304,12 @@ def write_batch(
         cur.execute(add_new_events(scoreboard_table))
         cur.execute(KEEP_QUARANTINE, params)
         cur.execute(RECORD_FILES, params)
+        cur.executemany(
+            RECORD_POSITION,
+            [
+                {**params, "topic": topic, "partition": partition, "offset": offset}
+                for topic, partition, offset in positions
+            ],
+        )
         outcomes = {str(kind): count for kind, count in cur.execute(COUNT_OUTCOMES)}
     LOG.info("%s batch %s: %s lines, %s", stream_name, batch_id, len(rows), outcomes)

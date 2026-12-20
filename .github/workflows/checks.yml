@@ -34,6 +34,9 @@ jobs:
       - name: check the pinned tools for known vulnerabilities
         shell: bash
         run: ./.venv/Scripts/python.exe -m pip_audit -r requirements-dev.txt
+      - name: check the alert image's pinned package for known vulnerabilities
+        shell: bash
+        run: ./.venv/Scripts/python.exe -m pip_audit --require-hashes -r alert/requirements.txt
 
   container-tests:
     runs-on: ubuntu-latest
@@ -52,12 +55,14 @@ jobs:
           mkdir -p landing checkpoints
       - name: build the lab's spark image
         run: docker compose build spark
+      - name: build the alert's image on top of it
+        run: docker compose --profile alerts build freshness_alert
       - name: start postgresql
         run: docker compose up -d --wait db
       - name: run the spark and database tests in the container
         run: >-
           docker compose run --rm --no-deps -T -e HOME=/tmp spark bash -c
-          'pip install -q --user pytest==9.2.0 &&
+          'pip install -q --user pytest==9.2.0 kafka-python==3.0.11 &&
           export PYTHONPATH=/opt/spark/python:$(ls /opt/spark/python/lib/py4j-*.zip):$PYTHONPATH &&
           cd /opt/kloudkart/jobs && python3 -m pytest -q -p no:cacheprovider tests'
       - name: stop the containers

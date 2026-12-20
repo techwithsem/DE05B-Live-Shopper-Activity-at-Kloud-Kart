@@ -30,8 +30,18 @@ if TYPE_CHECKING:
 
 ALL_STREAMS = "SELECT DISTINCT stream_name FROM processed_files ORDER BY stream_name"
 
+# a file can be on record under two streams, and what that means depends on the source.
+# a folder file is always read whole: a new checkpoint may read a file the old stream had
+# not archived yet (87 files on 20 dec 2026), so the larger count is the file's. a topic
+# batch can be split: a stream started with RESUME_FROM reads only the rest of a batch the
+# old stream began, so the counts add up, and a batch read twice shows up as double.
 FILE_COUNTS = """
-SELECT file_name, line_count FROM processed_files WHERE stream_name = ANY(%(streams)s)
+SELECT
+    file_name,
+    CASE WHEN %(topic)s THEN sum(line_count) ELSE max(line_count) END
+FROM processed_files
+WHERE stream_name = ANY(%(streams)s)
+GROUP BY file_name
 """
 
 # what the stream recorded per file must match what it wrote to the tables
@@ -126,9 +136,13 @@ def chosen_streams(
 def reconcile(argv: list[str], settings: Settings, at_source: dict[str, int], where: str) -> int:
     """compare what the source holds with what the chosen streams recorded, and print it."""
     with connect() as conn:
-        streams = chosen_streams(conn, argv, settings.stream_name, topic=settings.source == "kafka")
+        topic = settings.source == "kafka"
+        streams = chosen_streams(conn, argv, settings.stream_name, topic=topic)
         params = {"streams": streams}
-        recorded = {str(name): int(count) for name, count in conn.execute(FILE_COUNTS, params)}
+        recorded = {
+            str(name): int(count)
+            for name, count in conn.execute(FILE_COUNTS, {**params, "topic": topic})
+        }
         totals = conn.execute(STREAM_TOTALS, params).fetchone()
         reasons = conn.execute(QUARANTINE_BY_REASON, params).fetchall()
         changed = conn.execute(differences(settings.scoreboard_table)).fetchall()

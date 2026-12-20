@@ -12,6 +12,7 @@ import pytest
 
 import freshness_alert
 from freshness_alert import AlertState, landing_time, step, waiting_files
+from kloudkart.settings import load_settings
 from tests.feed_files import write_feed_file
 from tests.loops import LoopStoppedError, sleep_then_stop
 from tests.stage_rows import STREAM
@@ -97,3 +98,13 @@ def test_the_loop_sends_one_email_for_a_stale_feed(
     assert sent["Subject"].startswith("[FIRING] live shopper data is ")
     assert sent["Subject"].endswith(f" s behind ({STREAM})")
     assert "docs/runbook.md" in sent.get_content()
+
+
+def test_each_stream_is_measured_on_its_own_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    """a stream named kafka_... is measured on the topic; any other in the landing folder."""
+    monkeypatch.setattr(freshness_alert, "topic_lag", lambda *_: 42.0)
+    monkeypatch.setattr(freshness_alert, "folder_lag", lambda *_: 7.0)
+    monkeypatch.setenv("STREAM_NAME", "kafka_v2")
+    assert freshness_alert.measure_lag(load_settings()) == pytest.approx(42.0)
+    monkeypatch.setenv("STREAM_NAME", "events_v3")
+    assert freshness_alert.measure_lag(load_settings()) == pytest.approx(7.0)

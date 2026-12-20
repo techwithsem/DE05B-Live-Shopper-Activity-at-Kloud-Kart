@@ -17,3 +17,5 @@ pre_commit==4.7.0
 pip-audit==2.10.1
 sqlfluff==4.6.1
 psycopg[binary]==3.3.6
+# the alert's topic client (alert/requirements.txt pins the same version by hash)
+kafka-python==3.0.11

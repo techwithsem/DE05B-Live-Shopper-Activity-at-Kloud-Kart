@@ -128,6 +128,10 @@ MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -T -e HOME=/tmp spark bash 
 
 Last run: 99 passed in the container, 52 passed on the host.
 
+A clean copy cloned from GitHub was also run end to end: build, tests, a live feed, a
+re-upload, and a balanced reconciliation each time. See
+[docs/evidence/fresh_clone_run.md](docs/evidence/fresh_clone_run.md).
+
 ## Project layout
 
 ```

@@ -1,0 +1,38 @@
+job start 2026-12-20T12:13:20Z
+feed start (normal, 3 min) 2026-12-20T12:14:09Z
+feed end 2026-12-20T12:17:11Z
+60 file(s), 4718 row(s) written.
+archived files: 58
+stream events_v1: 60 files on disk
+lines read            4776
+  header lines        58
+  events written      4629
+  duplicates skipped  25
+  quarantined         64
+    bad_quantity        31
+    bad_event_time      12
+    resent_copy         11
+    cut_short           10
+balanced
+scoreboard before re-upload|3927|577|125
+re-upload start 2026-12-20T12:17:48Z
+re-upload end 2026-12-20T12:18:00Z
+  events_000057_20261220T121656.csv  ->  events_000086_20261220T121759.csv
+  events_000058_20261220T121659.csv  ->  events_000087_20261220T121759.csv
+  events_000059_20261220T121702.csv  ->  events_000088_20261220T121800.csv
+replayed files: 29
+reconcile after re-upload 2026-12-20T12:18:46Z
+stream events_v1: 89 files on disk
+lines read            7096
+  header lines        85
+  events written      4629
+  duplicates skipped  2287
+  quarantined         95
+    bad_quantity        45
+    bad_event_time      19
+    resent_copy         18
+    cut_short           13
+balanced
+scoreboard after re-upload|3927|577|125
+events rows|4629
+2026-12-20 12:18:57,425 INFO stop file found: stopping events_v1 between batches

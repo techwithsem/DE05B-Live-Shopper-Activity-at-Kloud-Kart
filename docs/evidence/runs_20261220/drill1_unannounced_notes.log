@@ -1,0 +1,33 @@
+before the drill 2026-12-20T20:03:41.982Z
+last claimed batch 830, batches 831
+events from events_v3 118079
+mailpit messages 0
+alert service: freshness_alert-1  | 2026-12-20 20:03:42,955 INFO lag 0.0 s, firing False
+landing files waiting: 1
+feed start (12 min, a file every 3 s) 2026-12-20T20:04:02.627Z
+drill armed, window 120 to 420 s, moment sealed 2026-12-20T20:04:08.271Z
+alert email seen (created 20:07:27.132Z) 2026-12-20T20:07:49.174Z
+runbook 4.1 / 5.1: is the job running?
+pgrep lines: 0
+confirmed dead 2026-12-20T20:07:52.282Z
+runbook 5.3: last 'Committed offsets for batch' lines and 'events_v3 batch' lines:
+2026-12-20 20:06:44,430 INFO events_v3 batch 859: 149 lines, {'header': 2, 'quarantined': 1, 'written': 146}
+26/12/20 20:06:45 INFO MicroBatchExecution: Committed offsets for batch 860. Metadata OffsetSeqMetadata(0,1797797205334,HashMap(spark.sql.streaming.stateStore.p
+2026-12-20 20:06:47,011 INFO events_v3 batch 860: 51 lines, {'header': 1, 'written': 50}
+26/12/20 20:06:50 INFO MicroBatchExecution: Committed offsets for batch 861. Metadata OffsetSeqMetadata(0,1797797210835,HashMap(spark.sql.streaming.stateStore.p
+ batch_id | line_count |          started_at           
+----------+------------+-------------------------------
+      860 |         51 | 2026-12-20 20:06:46.937794+00
+      859 |        149 | 2026-12-20 20:06:44.258965+00
+      858 |        145 | 2026-12-20 20:06:36.263549+00
+(3 rows)
+
+runbook 5.4: restart events_v3 after the unannounced kill 2026-12-20T20:08:04.711Z
+runbook 5.5: watch the log
+2026-12-20 20:03:13,167 INFO stream events_v3 started: reading /opt/kloudkart/landing, checkpoint /opt/kloudkart/checkpoints/events_v3, scoreboard scoreboard_v3, a batch 
+runbook 5.4: restart events_v3 after the unannounced kill 2026-12-20T20:08:04.711Z
+2026-12-20 20:09:08,041 INFO stream events_v3 started: reading /opt/kloudkart/landing, checkpoint /opt/kloudkart/checkpoints/events_v3, scoreboard scoreboard_v3, a batch 
+2026-12-20 20:09:43,902 INFO events_v3 batch 861: 147 lines, {'duplicate': 4, 'header': 2, 'quarantined': 2, 'written': 139}
+feed end 2026-12-20T20:16:04.217Z
+drill record opened after the recovery 2026-12-20T20:23:24.465Z
+restart the alert service with the fix 2026-12-20T20:23:46.445Z

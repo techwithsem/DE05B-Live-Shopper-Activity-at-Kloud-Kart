@@ -25,6 +25,8 @@ broker, pinned to 1 CPU and 1.5 GB.
 | `load_test_spark.log`, `load_test_poller.log` | `docs/load_test.md`, ADR 01 |
 | `kill_test_notes.log`, `latency_kill_test.log`, `reconcile_after_kill.log` | `docs/postmortem.md` (drill 1) |
 | `restart_after_power_loss_notes.log`, `gen_after_power_loss.log` | `docs/postmortem.md`, addendum |
+| `drill1_unannounced_*.log`, `gen_drill1_unannounced.log`, `latency_drill1_unannounced.log` | `docs/postmortem.md`, addendum 2: drill 1 at a moment chosen in secret by `jobs/drill.py`. `record.log` is the script's own record, opened after the recovery; `job_log_excerpt.log` keeps the start and batch lines of the job's log; `alert_service.log` shows the alert crashing and Docker starting it again |
+| `test_rows_removed_from_live_tables.log` | `docs/postmortem.md`, addendum 3: the 5 test rows, saved before they were removed |
 | `drill2_*_notes.log` | the two drill 2 write-ups |
 | `reconcile_after_*.log` | the reconciliations after each test |
 | `three_sinks.log` | ADR 02, the three-sink table |
@@ -35,8 +37,8 @@ broker, pinned to 1 CPU and 1.5 GB.
 **One edit after recording:** in the generator logs, the `landing :` line showed the local
 folder path. It was replaced with `<project folder>` or `<scratch clone>`, for privacy, in
 the files and, by a history rewrite on 20 Dec 2026, in every earlier commit too.
-`stream_kafka_v1_excerpt.log` keeps only the start, batch and stop lines of the job's
-log, with Spark's long offset metadata cut from the end of each line. Nothing else in any
+`stream_kafka_v1_excerpt.log` and `drill1_unannounced_job_log_excerpt.log` keep only the
+start, batch and stop lines of the job's log, with Spark's long offset metadata cut from the end of each line. Nothing else in any
 log was changed.
 
 ## Commit ids before and after the history rewrite

@@ -1,0 +1,4 @@
+emails in the on-call inbox (mailpit api), oldest first
+2026-12-20T20:07:27.132Z [FIRING] live shopper data is 40 s behind (events_v3)
+2026-12-20T20:10:17.054Z [FIRING] live shopper data is 54 s behind (events_v3)
+2026-12-20T20:10:37.532Z [RESOLVED] live shopper data is 8 s behind (events_v3)

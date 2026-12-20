@@ -94,7 +94,7 @@ skipped with `batch 138 was applied before`. Both paths are covered by `test_sin
 | 3 | A clean stop between batches (stop file) for planned restarts | data engineer on the feed | **Done**. Used at 07:01:52 (stopped in 2.4 s) and in the alert demo. |
 | 4 | Run the freshness alert all the time, not just for demos | data engineer on the feed | **Done** 18:51 on 20 Dec. It is the `freshness_alert` service in `docker-compose.override.yml`, and Docker restarts it after a crash (tested: `docs/evidence/runs_20261220/freshness_alert_service.log`). It still needs a machine that stays on (follow-up 7). |
 | 5 | Start the job as a service that restarts on its own after a crash | data engineer on the feed | Open. Same change as 4. |
-| 6 | Repeat this drill on the instructor's unannounced run and update this file | data engineer on the feed | Open |
+| 6 | Repeat this drill on the instructor's unannounced run and update this file | data engineer on the feed | **Done** without an instructor, 20:06 on 20 Dec: a script chose the moment and kept it secret (Addendum 2). A run by the instructor is still welcome. |
 
 ## Addendum: a real, unplanned stop the same evening
 
@@ -138,3 +138,114 @@ worst of 7.9 s; 0 took over 30 s (`jobs/latency.py`).
 | # | Action | Owner | Status |
 |---|---|---|---|
 | 7 | Keep the laptop on the charger whenever the job is meant to run unattended | data engineer on the feed | Open |
+
+## Addendum 2: drill 1 again, this time unannounced
+
+The brief asks for the drills unannounced, and no instructor ran one. So a script stood in
+for the instructor: `jobs/drill.py` chose a random moment in a window and kept it to itself.
+At that moment it waited for the next batch to start writing, then killed the job with
+`kill -9`. The operator knew a kill would come some time in the next 10 minutes, but not
+when. The job ran in its own window, as the runbook says, so only the freshness alert could
+announce the kill. The script's record was opened only after the reconciliation.
+
+- **Machine:** the Spark container, 2 CPUs and 4 GB. The laptop's battery was at 13%.
+- **Raw records** in `docs/evidence/runs_20261220/`, all starting `drill1_unannounced_`:
+  - `notes.log`: the operator's notes;
+  - `record.log`: the script's record;
+  - `emails.log`, `alert_service.log`, `job_log_excerpt.log`.
+
+  Also there: `gen_drill1_unannounced.log`, `latency_drill1_unannounced.log` and
+  `reconcile_after_drill1_unannounced.log`.
+
+### Timeline (UTC, 20 Dec 2026)
+
+| Time | Event | Source |
+|---|---|---|
+| 20:03:13 | Job running, started in its own window | job log |
+| 20:04:02.6 | Feed starts: 12 minutes, a file every 3 s (236 files, 18,439 rows) | generator log |
+| 20:04:10.7 | Drill armed: a moment between 120 and 420 s from now, kept secret | drill record |
+| 20:06:47.8 | The chosen moment (157.0 s); the script waits for a batch to start writing | drill record |
+| 20:06:50 | Spark plans batch 861 (`offsets/861`) | job log |
+| **20:06:52.4** | **Job killed** (`kill -9` on Java and Python) while batch 861 was being written. Batch 860 was the last finished. | drill record |
+| 20:07:16 | Alert check: the oldest waiting file is 30.2 s old (first check over 30 s) | alert log |
+| **20:07:27.1** | **`[FIRING]` email**, 40 s behind (second check over) | inbox |
+| 20:07:29.6 | The operator sees the email | inbox watch |
+| 20:07:52.3 | Runbook 4.1, then 5.1: `pgrep` shows nothing, so the job is dead | notes |
+| 20:07:5x | 5.3: the log's last plan is batch 861, with no `batch 861:` line after it. `processed_batches` has no claim for 861, so its transaction rolled back. | notes |
+| 20:08:04.7 | 5.4: restarted with the runbook's command and the same stream name | notes |
+| 20:09:08.0 | Job started (63 s) | job log |
+| about 20:09:40 | **The alert crashes** (`FileNotFoundError`). Docker restarts it at 20:10:01. | alert log |
+| 20:09:43.9 | Batch 861 replayed and written once: 147 lines (139 written, 4 duplicates, 2 headers, 2 quarantined) | job log |
+| 20:10:17.1 | A second `[FIRING]` email, 54 s behind: the restarted alert had forgotten it was firing | inbox, alert log |
+| 20:10:23.0 | Backlog cleared: the last file over 30 s becomes queryable | `processed_files` |
+| 20:10:37.5 | `[RESOLVED]` email, 8 s behind | inbox |
+| 20:16:04 | Feed ends | generator log |
+| 20:18:38 | 5.6: `reconcile.py --all`: **balanced** (16,346 files, 1,422,648 lines) | reconcile log |
+| 20:23:46 | Alert service restarted with the fix for its crash | notes |
+
+**Time to detect:** 34.7 s, from the kill to the `[FIRING]` email. The oldest waiting file
+had landed about 6 s before the kill, so the 30-second threshold was crossed sooner than the
+40 to 50 s the alert design expects.
+
+**Time to recover:** 3 min 31 s, from the kill to the backlog cleared:
+- 72 s to decide and restart;
+- 63 s of start-up;
+- 75 s to replay batch 861 and catch up.
+
+### Effect on Nana's numbers
+
+- **Late:** the 236 files of the feed became queryable with a median of 8.0 s, a 95th
+  percentile of 168.3 s and a worst of 197.8 s. 62 files took over 30 s (`latency.py`). The
+  scoreboard was up to about 3 minutes behind for about 3.5 minutes.
+- **Never wrong:** the kill rolled batch 861 back, and the replay wrote it once. The
+  reconciliation found every line in exactly one place.
+
+### What the drill found
+
+1. **The alert crashed while the job caught up.** It listed the landing folder, then read
+   each file's landing time. Spark moved a file to the archive between the two steps, and
+   the read failed. Docker restarted the alert by itself, so checks resumed after about
+   30 s without anyone acting. **Fixed the same evening:** a file that has gone is done, not
+   waiting. This is `landing_time` in `freshness_alert.py`, with a test.
+2. **A restarted alert forgets it was firing.** Its second `[FIRING]` email was true (54 s
+   behind), but it reads like a second incident. The documented behaviour (runbook section
+   4) allowed this; follow-up 9.
+3. **The restart took 63 s.** That is against 16 to 20 s just after the checkpoint moved to
+   the Docker volume (follow-up 1); the restart at 20:02 took 41 s. The cause is not known.
+   The low battery may have slowed the laptop, but that is a guess, not a measurement.
+4. **The runbook worked as written.** Step 3's log hint found batch 861 straight away.
+
+### Contributing factors
+
+- The alert's listing and its check of each file were two separate steps, and the job moves
+  files in between.
+- The alert keeps its state only in memory.
+- The job is still started by hand, and nothing restarts it (follow-up 5).
+
+| # | Action | Owner | Status |
+|---|---|---|---|
+| 8 | Do not crash when a file is archived during a check | data engineer on the feed | **Done** 20:23, tested in `test_freshness_alert.py` |
+| 9 | Keep the alert's firing state across a restart, so a restart sends no second `[FIRING]` | data engineer on the feed | Open |
+| 10 | Find out why a restart now takes 40 to 63 s | data engineer on the feed | Open |
+
+## Addendum 3: test data written into the live tables (20:28 to 20:33)
+
+While the new tests ran in the container, one test wrote a two-event test file into the
+live tables. A test fixture ran before the fixture that gives each test its own empty
+schema. So its writes went to the live schema, under the test stream name `poller_test`.
+
+- **Effect on Nana's numbers:** from 20:28:49 to 20:33:28, the scoreboard cell for 10:00
+  UTC, Fashion, iOS showed 2 views that never happened. No real event falls in that minute,
+  so no real number changed.
+- **Found by:** the test itself failed, because its own schema was empty. A read-only check
+  of the live tables for test stream names then found the rows.
+- **Repair:** 5 rows (2 events, 1 file record, 1 batch claim, 1 scoreboard cell). They were
+  saved in [evidence/runs_20261220/test_rows_removed_from_live_tables.log](evidence/runs_20261220/test_rows_removed_from_live_tables.log),
+  then removed in one transaction. That transaction would have stopped if any real event
+  had shared the cell.
+- **What the system allowed:** a test could reach the database before its own schema
+  existed, and nothing stopped that connection from using the live schema.
+
+| # | Action | Owner | Status |
+|---|---|---|---|
+| 11 | Make it impossible for a test to write into the live tables | data engineer on the feed | **Done** 20:33. Every test now starts pointed at a schema that does not exist (`no_live_tables` in `conftest.py`), so a connection made too early fails loudly. The early fixture is now a step inside the test. |

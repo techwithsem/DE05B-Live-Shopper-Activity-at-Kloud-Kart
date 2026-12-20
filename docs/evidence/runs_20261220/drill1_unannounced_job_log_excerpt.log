@@ -1,0 +1,18 @@
+restart events_v3 for the unannounced drill 2026-12-20T20:02:32.152Z
+2026-12-20 20:03:13,167 INFO stream events_v3 started: reading /opt/kloudkart/landing, checkpoint /opt/kloudkart/checkpoints/events_v3, scoreboard scoreboard_v3, a batch every 5 s
+26/12/20 20:06:35 INFO MicroBatchExecution: Committed offsets for batch 858. Metadata OffsetSeqMetadata(0,1797797195193,HashMap(spark.sql.streaming.stateStore.providerClass -> org.apache.spark.sql.exe
+2026-12-20 20:06:36,477 INFO events_v3 batch 858: 145 lines, {'header': 2, 'quarantined': 3, 'written': 140}
+26/12/20 20:06:40 INFO MicroBatchExecution: Committed offsets for batch 859. Metadata OffsetSeqMetadata(0,1797797200762,HashMap(spark.sql.streaming.stateStore.providerClass -> org.apache.spark.sql.exe
+2026-12-20 20:06:44,430 INFO events_v3 batch 859: 149 lines, {'header': 2, 'quarantined': 1, 'written': 146}
+26/12/20 20:06:45 INFO MicroBatchExecution: Committed offsets for batch 860. Metadata OffsetSeqMetadata(0,1797797205334,HashMap(spark.sql.streaming.stateStore.providerClass -> org.apache.spark.sql.exe
+2026-12-20 20:06:47,011 INFO events_v3 batch 860: 51 lines, {'header': 1, 'written': 50}
+26/12/20 20:06:50 INFO MicroBatchExecution: Committed offsets for batch 861. Metadata OffsetSeqMetadata(0,1797797210835,HashMap(spark.sql.streaming.stateStore.providerClass -> org.apache.spark.sql.exe
+runbook 5.4: restart events_v3 after the unannounced kill 2026-12-20T20:08:04.711Z
+2026-12-20 20:09:08,041 INFO stream events_v3 started: reading /opt/kloudkart/landing, checkpoint /opt/kloudkart/checkpoints/events_v3, scoreboard scoreboard_v3, a batch every 5 s
+2026-12-20 20:09:43,902 INFO events_v3 batch 861: 147 lines, {'duplicate': 4, 'header': 2, 'quarantined': 2, 'written': 139}
+26/12/20 20:09:50 INFO MicroBatchExecution: Committed offsets for batch 862. Metadata OffsetSeqMetadata(0,1797797390210,HashMap(spark.sql.streaming.stateStore.providerClass -> org.apache.spark.sql.exe
+2026-12-20 20:10:09,885 INFO events_v3 batch 862: 4059 lines, {'duplicate': 32, 'header': 48, 'quarantined': 67, 'written': 3912}
+26/12/20 20:10:16 INFO MicroBatchExecution: Committed offsets for batch 863. Metadata OffsetSeqMetadata(0,1797797415769,HashMap(spark.sql.streaming.stateStore.providerClass -> org.apache.spark.sql.exe
+2026-12-20 20:10:23,060 INFO events_v3 batch 863: 1267 lines, {'duplicate': 7, 'header': 15, 'quarantined': 19, 'written': 1226}
+26/12/20 20:10:24 INFO MicroBatchExecution: Committed offsets for batch 864. Metadata OffsetSeqMetadata(0,1797797424681,HashMap(spark.sql.streaming.stateStore.providerClass -> org.apache.spark.sql.exe
+2026-12-20 20:10:29,423 INFO events_v3 batch 864: 308 lines, {'duplicate': 3, 'header': 4, 'quarantined': 3, 'written': 298}

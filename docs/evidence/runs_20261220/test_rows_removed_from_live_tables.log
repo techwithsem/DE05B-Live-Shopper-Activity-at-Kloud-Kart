@@ -1,0 +1,15 @@
+rows a misordered test fixture wrote into the live tables (stream poller_test), saved before removal 2026-12-20T20:33:27.845Z
+-- SELECT * FROM events WHERE stream_name = 'poller_test'
+event_id,event_time,event_type,category,session_id,customer_id,product_id,quantity,unit_price,device,city,ab_variant,is_late,row_hash,source_file,landed_at,stream_name,batch_id
+e-1,2026-12-20 10:00:01+00,view,Fashion,s-1,c-1,9001,1,25.00,ios,Accra,,t,b9c3d003d6721daf8c53b559bf7ce38f3b9f7c98879b10a8a47b788df0e141cc,events_000001_a.csv,2026-12-20 20:28:49.257155+00,poller_test,0
+e-2,2026-12-20 10:00:02+00,view,Fashion,s-2,c-1,9001,1,25.00,ios,Accra,,t,10e1fa61d4d51e85d472d7513f4ab82729615cc5e4ec277b32fddcd706da67eb,events_000001_a.csv,2026-12-20 20:28:49.257155+00,poller_test,0
+-- SELECT * FROM processed_files WHERE stream_name = 'poller_test'
+stream_name,file_name,batch_id,landed_at,committed_at,line_count,header_count,written_count,duplicate_count,quarantined_count
+poller_test,events_000001_a.csv,0,2026-12-20 20:28:49.257155+00,2026-12-20 20:28:49.393906+00,3,1,2,0,0
+-- SELECT * FROM processed_batches WHERE stream_name = 'poller_test'
+stream_name,batch_id,line_count,started_at
+poller_test,0,3,2026-12-20 20:28:49.329498+00
+-- SELECT * FROM scoreboard_v3 WHERE event_minute = '2026-12-20 10:00:00+00' AND category = 'Fashion' AND device = 'ios'
+event_minute,category,device,view_count,cart_add_count,purchase_count,units_purchased,updated_at
+2026-12-20 10:00:00+00,Fashion,ios,2,0,0,0,2026-12-20 20:28:49.326822+00
+removed 2026-12-20T20:33:45.953Z

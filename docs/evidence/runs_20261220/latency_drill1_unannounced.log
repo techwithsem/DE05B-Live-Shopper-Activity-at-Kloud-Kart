@@ -1,0 +1,4 @@
+latency for the feed window 2026-12-20T20:23:13.572Z
+stream events_v3, 236 files, window 2026-12-20T20:04:00Z to 2026-12-20T20:16:10Z
+landed to queryable: median 8.0 s, p95 168.3 s, worst 197.8 s
+files over 30 s: 62. the 30 s target did NOT hold.

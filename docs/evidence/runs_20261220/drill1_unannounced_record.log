@@ -1,0 +1,14 @@
+total 12
+drwxr-xr-x 2 spark spark 4096 Dec 20 20:06 .
+drwxr-xr-x 7 spark spark 4096 Dec 20 20:04 ..
+-rw-r--r-- 1 spark spark  408 Dec 20 20:06 drill_20261220T200657Z.log
+-rw-r--r-- 1 spark spark    0 Dec 20 20:04 errors.log
+== /opt/kloudkart/checkpoints/drills/drill_20261220T200657Z.log
+drill started   2026-12-20T20:04:10.738Z
+kill window     120 to 420 s from the start, chosen 157.0 s
+moment reached  2026-12-20T20:06:47.840Z, waiting for a batch to start writing
+killed          2026-12-20T20:06:52.435Z with sigkill, process ids [9233, 9286]
+checkpoint then batch 861 planned, batch 860 the last finished
+5 s later     job processes left: none
+batch 861 claim committed in the database: no
+== /opt/kloudkart/checkpoints/drills/errors.log

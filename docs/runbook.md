@@ -154,6 +154,12 @@ freshness_alert` should show a `lag ... s` line from the last 10 seconds. Docker
 by itself after a crash; after `docker kill` or `docker compose stop` it stays down until it
 is started again. After any restart it begins with no alert firing.
 
+**Two `[FIRING]` emails with no `[RESOLVED]` between them** mean the alert restarted while
+the feed was late: it forgot it was firing. Treat it as one incident. Check
+`docker compose logs freshness_alert` for a `Traceback` and copy it into the incident notes.
+(Added after the unannounced drill of 20 Dec 2026, which found exactly this:
+`docs/postmortem.md`, addendum 2.)
+
 ## 5. Drill 1: the job was killed in the middle of a batch
 
 **What is safe:** everything. A batch is one database transaction. If the job died before

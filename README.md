@@ -89,7 +89,7 @@ You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, f
 4. Start the feed in a second terminal:
 
    ```powershell
-   python "resources Module 05/resources Module 5B/event_generator.py" --cohort $env:COHORT --out ./landing
+   python "resources Module 05/resources Module 5B/event_generator.py" --cohort <your cohort> --out ./landing
    ```
 
 5. Check the numbers:
@@ -150,11 +150,15 @@ jobs/                     mounted into the Spark container as /opt/kloudkart/job
 ├── rebuild_scoreboard.py drill 2: recount a scoreboard from events
 ├── baseline_poller.py    the simpler design, without Spark
 ├── explore_feed.py       raw feed profile
+├── three_sinks.py        the three-sink comparison behind ADR 03
 ├── kloudkart/            shared code: settings, feed shape, cleaning, scoreboard rule, database, batch writer
 ├── sql/                  tables, the cart-to-purchase view, Nana's queries
 └── tests/
-tools/load_test.py        one load-test step
-docs/                     findings, decisions (ADRs), runbook, reports and evidence
+tools/
+├── load_test.py          one load-test step
+└── tests/
+docs/                     findings, decisions (ADRs), runbook, reports, memo
+└── evidence/             raw outputs of every run quoted (index in its README)
 docker-compose.yml        the course's file, with two paths pointed at the resources folder
 ```
 
@@ -166,9 +170,9 @@ rest from the environment. No connection string is built or printed.
 
 ## Not done
 
-- **The queue stretch (Kafka) was skipped.** The laptop had under 1 GB free on C: and
-  9.7 GB of memory for Docker, already shared by the Spark container (4 GB) and the
-  database. A message broker on top would not have fit with room to measure fairly.
-  ADR 01 says when a queue would change the verdict.
+- **The queue stretch (Kafka) was not built.** When it was planned, the laptop had under
+  1 GB free on C:, and Docker's 9.7 GB of memory was already shared by the Spark
+  container (4 GB) and the database. ADR 01 gives a plain answer on what would survive the
+  swap, from reading the code, and when a queue would change the verdict.
 - **The row-by-row writer was not built or timed.** ADR 02 rejects it on round trips
   per batch; that figure is arithmetic, not a measurement.

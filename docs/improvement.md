@@ -20,7 +20,8 @@ updates the view on every start.
 
 ## Why it is built this way
 
-- **It reads only the scoreboard,** about 4 rows per minute, so it costs almost nothing to
+- **It reads only the scoreboard,** about 16 rows per minute (4 categories, 4 devices since
+  drill 2), so it costs almost nothing to
   refresh every few seconds, even in a flash sale. It also inherits the scoreboard's
   guarantees: re-uploads and replays never inflate it (ADR 03).
 - **15 minutes:** on today's normal feed a category gets 558 to 800 cart adds in 15 minutes,

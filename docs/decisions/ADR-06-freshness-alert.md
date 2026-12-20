@@ -19,7 +19,7 @@ inbox on port 8025).
 | Choice | Value | Why |
 |---|---|---|
 | What it measures | **Freshness lag** = now minus the landing time of the **oldest file in `landing/` that is not yet in `processed_files`**. 0 when nothing is waiting. | It measures the promise itself, from outside the job. It works when the job is dead (a job that reports its own health cannot report its own death). A quiet feed has nothing waiting, so it never fires falsely. |
-| Threshold | **30 s** | The promise. Normal lag is far below it: median 4.3 s, worst 13.0 s on 200 live files (2 CPUs, 4 GB, `docs/latency_report.md`). |
+| Threshold | **30 s** | The promise. Normal lag is far below it: median 3.3 s, worst 8.1 s on 200 live files with the chosen setup, and worst 13.0 s even with the checkpoint on the slow shared folder (2 CPUs, 4 GB, `docs/latency_report.md`). |
 | Check every | **10 s** | Spark runs a batch every 5 s, so one slow batch is not an incident. 10 s keeps the detection delay short: a dead job is reported 40 to 50 s after its oldest waiting file landed (over 30 s on one check, then again on the next). |
 | Fire after | **2 checks in a row** over 30 s | One slow batch, a restart or a single big file does not page anyone. |
 | Remind | **every 15 minutes** while it lasts | The on-call person knows it is still broken without being flooded: one email at the start of a flash-sale outage, then four an hour at most. |

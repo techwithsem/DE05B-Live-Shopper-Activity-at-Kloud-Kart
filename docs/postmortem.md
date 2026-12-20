@@ -1,7 +1,14 @@
 # Post-mortem: the streaming job killed in the middle of a batch
 
-- **Date:** 20 Dec 2026 (all times UTC, from `logs/stream_events_v1.log`, the generator log
+- **Date:** 20 Dec 2026 (all times UTC, from the job log, the generator log
   and PostgreSQL's `processed_batches` and `processed_files`).
+- **Raw records** in `docs/evidence/runs_20261220/`:
+  - `kill_test_notes.log`: the "notes" source below;
+  - `latency_kill_test.log`;
+  - `reconcile_after_kill.log`.
+
+  The job log itself (18 MB of Spark output) is not committed; the lines quoted below come
+  from it.
 - **What this was:** a rehearsal of drill 1, run on purpose on a live feed, recovered with
   only `docs/runbook.md`. The instructor's unannounced drills follow the same steps; this
   file is updated after them.
@@ -32,7 +39,7 @@ They were **never wrong**: nothing was lost and nothing was counted twice.
 | 06:59:43 | Feed ends | generator log |
 | 07:00:11 | Backlog cleared (batch 140) | `processed_files` |
 | 07:00:51 | Canary queryable after 10.6 s | `canary.py` |
-| 07:00:5x | `reconcile.py events_v1`: `balanced`, 1,177 files, 132,850 lines | `logs/reconcile_after_kill.log` |
+| 07:00:5x | `reconcile.py events_v1`: `balanced`, 1,177 files, 132,850 lines | `docs/evidence/runs_20261220/reconcile_after_kill.log` |
 
 **Time to recover:** 3 min 56 s from the kill (06:57:15) to the backlog cleared (07:00:11).
 **Time to detect:** immediate here, but only because it was a rehearsal. With the freshness

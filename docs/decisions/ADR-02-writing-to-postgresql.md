@@ -1,13 +1,15 @@
 # ADR 02: How the job writes to PostgreSQL
 
-- **Status:** accepted, 20 Dec 2026. Running in stream `events_v1`.
+- **Status:** accepted, 20 Dec 2026. Used by every stream since `events_v1`; live in
+  `events_v3`.
 - **Decision owner:** the data engineer on the Kloud Kart live feed.
 
 ## Context
 
 Spark has no streaming sink for PostgreSQL. Each micro-batch has to be written by our own
 code, and Spark may hand the same batch over twice after a crash (reading chapter 17.1).
-One batch touches five tables: `events`, `quarantine`, `scoreboard`, `processed_files` and
+One batch touches five tables: `events`, `quarantine`, the live scoreboard (`scoreboard_v3`
+since drill 2), `processed_files` and
 `processed_batches`. Nana reads the scoreboard while it is being written, so she must
 never see half a batch. Batches are small: 3,999 to 9,701 lines in the backlog run, about
 80 lines per file.

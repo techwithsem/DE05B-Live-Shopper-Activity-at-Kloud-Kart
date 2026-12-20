@@ -72,6 +72,25 @@ these becomes true, not at a volume we measured:
   somewhere above 1,600 events per second; we did not reach it, so the exact number is
   unknown.
 
+## What survives tripling, and what survives a swap to a queue
+
+**Tripling: everything survives, as it is.** Triple, and triple in a flash sale (176 events
+per second), stayed within 30 seconds on both designs, with no setting changed (table above).
+
+**A swap to a queue: everything after the read survives. The read and the file-based checks
+change.** This answer comes from reading the code against the generator's Kafka message
+layout, not from a run. The queue stretch was not built (README, "Not done").
+
+| Part | On a queue |
+|---|---|
+| Cleaning rules (`kloudkart/clean.py`), batch writer and its one transaction (`kloudkart/sink.py`), business key, scoreboard rule, SQL tables, rebuild | **Unchanged.** They take rows and a batch id, and do not care where the rows came from. |
+| The reader in `stream_events.py` | **Changes**: Spark's Kafka source instead of the text file source. The message's `batch_file` header gives the file name, and its timestamp gives the landing time. |
+| Archiving landed files | **Goes away.** The broker keeps messages for its retention period instead. |
+| `reconcile.py`, side "files on disk" | **Changes**: it would count messages per `batch_file` instead of lines in files. The database side is unchanged. |
+| Freshness alert | **Changes**: it would measure how far the job is behind the newest message, not the oldest waiting file. |
+| Where the job's position is kept | Spark's checkpoint, per partition, not consumer-group offsets. A lost checkpoint is recovered as in drill 2 (ADR 05, part 2), as long as the broker still holds the messages. |
+| The plain-Python poller | Would need its own offset tracking, written by hand. This is the main reason Spark gains ground on a queue (flip point above). |
+
 ## Decision
 
 **Spark is not justified by today's volume, nor by triple.** On speed, memory and simplicity

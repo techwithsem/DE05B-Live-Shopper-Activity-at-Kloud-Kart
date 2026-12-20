@@ -245,6 +245,9 @@ schema. So its writes went to the live schema, under the test stream name `polle
   had shared the cell.
 - **What the system allowed:** a test could reach the database before its own schema
   existed, and nothing stopped that connection from using the live schema.
+- **Proof:** `reconcile.py --all`, run after the removal, says **balanced**: 16,346 files
+  and 1,422,648 lines, the same totals as after the drill
+  ([evidence/runs_20261220/reconcile_after_test_rows_removed.log](evidence/runs_20261220/reconcile_after_test_rows_removed.log)).
 
 | # | Action | Owner | Status |
 |---|---|---|---|

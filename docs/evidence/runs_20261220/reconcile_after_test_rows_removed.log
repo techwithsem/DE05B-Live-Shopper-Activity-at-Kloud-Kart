@@ -1,0 +1,13 @@
+reconcile.py --all after the 5 test rows were removed 2026-12-20T20:44:39.393Z
+stream events_v1, events_v2, events_v3, poller_v1: 16346 files on disk
+lines read            1422648
+  header lines        16081
+  events written      1328600
+  duplicates skipped  58260
+  quarantined         19707
+    bad_quantity        7293
+    resent_copy         5052
+    bad_event_time      4025
+    cut_short           3337
+balanced
+exit code 0

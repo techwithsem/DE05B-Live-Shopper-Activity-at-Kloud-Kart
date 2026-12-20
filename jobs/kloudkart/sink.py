@@ -188,7 +188,11 @@ FROM stage
 WHERE outcome = 'quarantined'
 """
 
-# clock_timestamp() is read just before the commit, when the rows become queryable
+# clock_timestamp() is read just before the commit, when the rows become queryable.
+# a file name met again adds to its row instead of failing the batch: on a topic one batch
+# of the feed can be split over two micro-batches, and a re-upload re-sends the same batch
+# names. a file read twice still cannot hide, because the reconciliation compares these
+# totals with the lines at the source.
 RECORD_FILES = """
 INSERT INTO processed_files (
     stream_name, file_name, batch_id, landed_at, committed_at,
@@ -207,6 +211,15 @@ SELECT
     count(*) FILTER (WHERE outcome = 'quarantined')
 FROM stage
 GROUP BY file_name
+ON CONFLICT (stream_name, file_name) DO UPDATE SET
+    batch_id = excluded.batch_id,
+    landed_at = least(processed_files.landed_at, excluded.landed_at),
+    committed_at = excluded.committed_at,
+    line_count = processed_files.line_count + excluded.line_count,
+    header_count = processed_files.header_count + excluded.header_count,
+    written_count = processed_files.written_count + excluded.written_count,
+    duplicate_count = processed_files.duplicate_count + excluded.duplicate_count,
+    quarantined_count = processed_files.quarantined_count + excluded.quarantined_count
 """
 
 COUNT_OUTCOMES = """

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from explore_feed import (
     Table,
     event_id_table,
+    main,
     parse_time,
     read_feed,
     reused_id_table,
@@ -19,6 +20,8 @@ from kloudkart.schema import FEED_COLUMNS
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    import pytest
 
 HEADER = ",".join(FEED_COLUMNS)
 LINE_A = "e-1,2026-12-20 10:00:00,s-1,,9001,Fashion,view,1,25.00,GHS,ios,Accra"
@@ -76,3 +79,38 @@ def test_reused_id_is_told_apart_from_a_true_repeat(tmp_path: Path) -> None:
     assert kinds["'repeat in a later file, same content'"] == 1
     assert kinds["'repeat in a later file, different content'"] == 1
     assert as_dict(reused_id_table(lines)) == {"'copies another line of its own file'": 1}
+
+
+MIXED_LINES = (
+    "e-1,2026-12-20 10:00:01,s-1,c-1,9001,Fashion,view,1,25.00,GHS,ios,Accra",
+    "e-2,2026-12-20T10:00:02+00:00,s-1,c-1,9001,fashion,add_to_cart,2,25.00,GHS,ios,Accra",
+    'e-3,1797760803000,s-1,,9001,Fashion,checkout,2,2500,GHp,ios,"Accra, Greater Accra"',
+    "e-4,20/12/2026 10:00,s-2,,9002,Groceries ,purchase,0,N/A,GHS,android,Kumasi",
+    "e-5,not_a_date,s-3,c-2,,Appliances,page_view,1,99.00,GHS,web",
+    "e-1,2026-12-20 10:00:01,s-1,c-1,9001,Fashion,view,1,25.00,GHS,ios,Accra",
+)
+
+
+def test_the_whole_report_runs_on_a_mixed_feed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """a feed with every kind of defect, a re-upload and a headerless file gives a report."""
+    body = "\n".join(MIXED_LINES) + "\n"
+    header = ",".join(FEED_COLUMNS) + "\n"
+    (tmp_path / "events_000001_20261220T100005.csv").write_text(header + body, encoding="utf-8")
+    (tmp_path / "events_000002_20261220T100010.csv").write_text(body, encoding="utf-8")
+    # the same content again under a new name: a re-upload
+    (tmp_path / "events_000003_20261220T110000.csv").write_text(header + body, encoding="utf-8")
+    assert main([str(tmp_path)]) == 0
+    report = capsys.readouterr().out
+    assert report.startswith("# Feed profile: 3 files, 1 of them re-uploaded copies")
+    assert report.count("### ") >= 10
+
+
+def test_wrong_arguments_and_an_empty_folder(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """no folder is a usage error; a folder without feed files says so."""
+    assert main([]) == 2
+    assert main([str(tmp_path)]) == 1
+    assert "no events_*.csv" in capsys.readouterr().err

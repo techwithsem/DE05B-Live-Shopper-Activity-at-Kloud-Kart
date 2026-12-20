@@ -1,5 +1,7 @@
 # DE05B-Live-Shopper-Activity-at-Kloud-Kart
 
+[![checks](https://github.com/techwithsem/DE05B-Live-Shopper-Activity-at-Kloud-Kart/actions/workflows/checks.yml/badge.svg)](https://github.com/techwithsem/DE05B-Live-Shopper-Activity-at-Kloud-Kart/actions/workflows/checks.yml)
+
 Kloud Kart's website drops a small CSV file of shopper events (views, cart adds, purchases)
 into a folder every few seconds. This project keeps PostgreSQL up to date with those events,
 including a live scoreboard per category and device, and proves three things about the
@@ -54,7 +56,7 @@ You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, f
 
 1. Copy the example settings and set **one** strong password in both `POSTGRES_PASSWORD`
    and `PGPASSWORD`. Add `COHORT=<your cohort>`, and set `CHECKPOINT_DIR=spark_checkpoints`
-   so the checkpoint lives on a Docker volume (ADR 05: on the OneDrive folder a restart
+   so the checkpoint lives on a Docker volume (ADR 04: on the OneDrive folder a restart
    took 98 s, on the volume 16 to 20 s). `.env` is never committed.
 
    ```powershell
@@ -99,15 +101,44 @@ You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, f
    docker compose exec spark python3 /opt/kloudkart/jobs/latency.py events_v3
    ```
 
+6. Optional: start the freshness alert as a service. Docker restarts it if it crashes or
+   the machine reboots; its emails land in Mailpit at http://localhost:8025.
+
+   ```powershell
+   docker compose --profile alerts up -d
+   ```
+
+## Reading a queue instead of the folder (the stretch)
+
+The same job reads a Kafka-API topic when its stream name starts with `kafka_`; only the
+reader changes. Why, what
+it costs, and the dated recommendation (keep the folder for now) are in
+[ADR 06](docs/decisions/ADR-06-queue-swap.md). The proof ran in its own database,
+`kloudkart_kafka`, so the cohort's repeated ids never reach the live tables.
+
+```powershell
+docker compose --profile kafka up -d redpanda
+docker compose exec redpanda rpk topic create shopper-events -p 3
+docker compose exec db psql -U kloudkart -c "CREATE DATABASE kloudkart_kafka"
+docker compose exec -e STREAM_NAME=kafka_v1 -e PGDATABASE=kloudkart_kafka spark spark-submit --master "local[2]" /opt/kloudkart/jobs/stream_events.py
+python -m pip install kafka-python==3.0.11
+python "resources Module 05/resources Module 5B/event_generator.py" --cohort <your cohort> --sink kafka --bootstrap localhost:19092 --topic shopper-events
+docker compose exec -e STREAM_NAME=kafka_v1 -e PGDATABASE=kloudkart_kafka spark spark-submit --master "local[2]" --driver-memory 1g /opt/kloudkart/jobs/reconcile_topic.py --all
+```
+
+The topic stream's stop file is
+`/opt/kloudkart/checkpoints/kafka_v1.stop`. The runbook's section 9 covers the topic.
+
 ## Other tools
 
 | Command | What it does |
 |---|---|
 | `python jobs/explore_feed.py landing` | profiles the raw feed as text (no Spark needed) |
 | `jobs/reconcile.py --all` (or stream names) | files on disk against the tables, and the scoreboard against a recount; prints `balanced` or every difference |
+| `jobs/reconcile_topic.py --all` | the same checks for a topic stream, against the messages on the topic (run with `spark-submit`) |
 | `jobs/latency.py <stream> [since] [until]` | landed-to-queryable time per file: median, 95th percentile, worst |
 | `jobs/canary.py` | drops a header-only file and times it to queryable; adds no event |
-| `jobs/freshness_alert.py` | emails on-call when a landed file waits over 30 s (run in its own container, with `--profile alerts` for Mailpit) |
+| `jobs/freshness_alert.py` | emails on-call when a landed file waits over 30 s; runs as the `freshness_alert` service (`--profile alerts`, defined in `docker-compose.override.yml`) |
 | `jobs/rebuild_scoreboard.py` | recounts a scoreboard table from events in one transaction (drill 2) |
 | `jobs/baseline_poller.py` | the plain-Python design without Spark, for the load test (ADR 01) |
 | `python tools/load_test.py <stream> <container> <rate> <minutes> [--flash-sale]` | one load-test step: rate achieved, latency, CPU and memory |
@@ -123,7 +154,10 @@ python -m venv .venv
 ```
 
 The hooks run ruff (all rule sets), pylint (10/10), mypy (strict), bandit, vulture, xenon,
-sqlfluff, detect-secrets and the host tests. The Spark and database tests run in a
+sqlfluff, detect-secrets and the host tests. ruff runs with its preview rules on. On GitHub,
+[.github/workflows/checks.yml](.github/workflows/checks.yml) runs the same hooks and
+pip-audit on every push, then builds the Spark image and runs the container tests. The Spark
+and database tests run in a
 throwaway container from the same image (Git Bash shown; it needs `MSYS_NO_PATHCONV=1`):
 
 ```bash
@@ -132,7 +166,9 @@ MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -T -e HOME=/tmp spark bash 
    cd /opt/kloudkart/jobs && python3 -m pytest -q -p no:cacheprovider tests'
 ```
 
-Last run: 101 passed in the container, 57 passed on the host.
+Last run: 124 passed in the container (statement coverage 87% of the application code,
+92% counting the tests), 65 passed on the host (64 more skip there: they need Spark or the
+database).
 
 A clean copy cloned from GitHub was also run end to end: build, tests, a live feed, a
 re-upload, and a balanced reconciliation each time. See
@@ -144,14 +180,15 @@ re-upload, and a balanced reconciliation each time. See
 jobs/                     mounted into the Spark container as /opt/kloudkart/jobs
 ├── stream_events.py      the streaming job
 ├── reconcile.py          top-to-bottom reconciliation
+├── reconcile_topic.py    the same, for a stream that reads the topic
 ├── latency.py            landed-to-queryable report
 ├── canary.py             independent latency check
 ├── freshness_alert.py    the freshness alert
 ├── rebuild_scoreboard.py drill 2: recount a scoreboard from events
 ├── baseline_poller.py    the simpler design, without Spark
 ├── explore_feed.py       raw feed profile
-├── three_sinks.py        the three-sink comparison behind ADR 03
-├── kloudkart/            shared code: settings, feed shape, cleaning, scoreboard rule, database, batch writer
+├── three_sinks.py        the three-sink comparison behind ADR 02
+├── kloudkart/            shared code: settings, feed shape, cleaning, scoreboard rule, database, batch writer, topic reader
 ├── sql/                  tables, the cart-to-purchase view, Nana's queries
 └── tests/
 tools/
@@ -160,6 +197,9 @@ tools/
 docs/                     findings, decisions (ADRs), runbook, reports, memo
 └── evidence/             raw outputs of every run quoted (index in its README)
 docker-compose.yml        the course's file, with two paths pointed at the resources folder
+docker-compose.override.yml  additions: the freshness alert as a service
+.github/workflows/        the checks and container tests on every push
+LICENSE                   MIT
 ```
 
 ## Security
@@ -170,9 +210,9 @@ rest from the environment. No connection string is built or printed.
 
 ## Not done
 
-- **The queue stretch (Kafka) was not built.** When it was planned, the laptop had under
-  1 GB free on C:, and Docker's 9.7 GB of memory was already shared by the Spark
-  container (4 GB) and the database. ADR 01 gives a plain answer on what would survive the
-  swap, from reading the code, and when a queue would change the verdict.
+- **On the topic, the freshness alert and offsets in the database were not built.** The
+  alert would have to measure consumer lag instead of waiting files, and recording each
+  partition's last offset in the batch transaction would let a new checkpoint start exactly
+  where the old one stopped (ADR 06). Neither is needed while the folder stays.
 - **The row-by-row writer was not built or timed.** ADR 02 rejects it on round trips
   per batch; that figure is arithmetic, not a measurement.

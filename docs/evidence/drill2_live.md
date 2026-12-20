@@ -10,7 +10,7 @@ container on the same laptop (Intel i5-8265U, 15.8 GB).
 - Feed: [runs_20261220/gen_drill2_live.log](runs_20261220/gen_drill2_live.log).
 
 **Why** this approach was chosen over the alternatives:
-[ADR 05 (part 2)](../decisions/ADR-05-landing-folder-checkpoint-and-trigger.md).
+[ADR 04 (part 2)](../decisions/ADR-04-landing-folder-checkpoint-and-trigger.md).
 
 ## The change
 
@@ -51,7 +51,7 @@ kept processing the live feed. It loads its code only at start.
 | 16:03:51 | feed ended | 1,770 files, 143,261 rows |
 | 16:04:38 | `reconcile.py --all` | **balanced** |
 
-**Gap in the scoreboard:** 4 min 50 s, from 14:54:04 to 14:58:54. ADR 05 (part 2) breaks it down.
+**Gap in the scoreboard:** 4 min 50 s, from 14:54:04 to 14:58:54. ADR 04 (part 2) breaks it down.
 Files kept landing during the gap, and none was lost.
 
 ## Proof

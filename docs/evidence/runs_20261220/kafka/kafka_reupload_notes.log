@@ -1,0 +1,26 @@
+ events | views | cart_adds | purchases | units 
+--------+-------+-----------+-----------+-------
+   7640 |  6444 |       973 |       223 |   305
+(1 row)
+
+
+replay 1 (first send of 20 files) 2026-12-20T18:43:02.832Z
+ events | views | cart_adds | purchases | units 
+--------+-------+-----------+-----------+-------
+   9203 |  7764 |      1170 |       269 |   368
+(1 row)
+
+
+replay 2 (the re-upload: same 20 files again) 2026-12-20T18:43:42.083Z
+2026-12-20 18:43:46,807 INFO kafka_v1 batch 29: 429 lines, {'duplicate': 426, 'quarantined': 3}
+2026-12-20 18:43:51,156 INFO kafka_v1 batch 30: 939 lines, {'duplicate': 925, 'quarantined': 14}
+2026-12-20 18:43:56,731 INFO kafka_v1 batch 31: 229 lines, {'duplicate': 227, 'quarantined': 2}
+ events | views | cart_adds | purchases | units 
+--------+-------+-----------+-----------+-------
+   9203 |  7764 |      1170 |       269 |   368
+(1 row)
+
+PARTITION HIGH-WATERMARK
+0 3719
+1 3642
+2 3638

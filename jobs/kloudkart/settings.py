@@ -12,6 +12,11 @@ from kloudkart.scoreboard import DEFAULT_TABLE
 # a stream or table name becomes a folder name or part of the sql, so keep it plain
 _PLAIN_NAME = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 
+# a stream whose name starts with this reads the kafka-api topic instead of the landing
+# folder (the stretch, adr 06). the name alone decides, so a stream and its source can never
+# disagree, and the reconciliation knows which source to count against.
+KAFKA_STREAM_PREFIX = "kafka_"
+
 
 def _text(name: str, default: str) -> str:
     """return an environment variable, or the default when it is unset or blank."""
@@ -49,6 +54,11 @@ class Settings:
     late_after_minutes: int
 
     @property
+    def source(self) -> str:
+        """where this stream reads the feed: "kafka" for a topic stream, else "folder"."""
+        return "kafka" if self.stream_name.startswith(KAFKA_STREAM_PREFIX) else "folder"
+
+    @property
     def archive_dir(self) -> Path:
         """where finished files are moved, never deleted.
 
@@ -80,4 +90,24 @@ def load_settings() -> Settings:
         trigger_seconds=_whole_number("TRIGGER_SECONDS", 5),
         max_files_per_trigger=_whole_number("MAX_FILES_PER_TRIGGER", 50),
         late_after_minutes=_whole_number("LATE_AFTER_MINUTES", 30),
+    )
+
+
+@dataclass(frozen=True)
+class TopicSettings:
+    """where a topic stream finds the broker and the topic, and how much it takes at once."""
+
+    bootstrap: str
+    topic: str
+    max_offsets_per_trigger: int
+
+
+def load_topic_settings() -> TopicSettings:
+    """read the topic settings; only a stream named kafka_... uses them."""
+    return TopicSettings(
+        # docker-compose.yml sets KAFKA_BOOTSTRAP for the spark container
+        bootstrap=_text("KAFKA_BOOTSTRAP", "redpanda:9092"),
+        topic=_text("KAFKA_TOPIC", "shopper-events"),
+        # about the lines of the 50 files a folder batch may take, so batches are alike
+        max_offsets_per_trigger=_whole_number("MAX_OFFSETS_PER_TRIGGER", 5000),
     )

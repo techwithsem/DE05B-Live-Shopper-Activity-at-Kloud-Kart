@@ -18,7 +18,7 @@ import re
 import shutil
 
 # docker and the generator are started with fixed argument lists and never through a shell
-import subprocess  # nosec B404
+import subprocess  # noqa: S404  # nosec B404
 import sys
 import threading
 import time

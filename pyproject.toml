@@ -16,6 +16,8 @@ extend-exclude = ["resources Module 05"]
 
 [tool.ruff.lint]
 select = ["ALL"]
+# the newest rules too, pinned by the ruff version in requirements-dev.txt
+preview = true
 ignore = [
     "COM812",  # clashes with the ruff formatter
     "D203",    # clashes with d211
@@ -25,6 +27,7 @@ ignore = [
     "D403",    # docstrings start in lower case by house rule
     "CPY001",  # a lab project carries no copyright header
     "N812",    # "functions as F" is the standard pyspark import
+    "RUF105",  # keep "# noqa", the form every reader and tool knows, not a ruff-only spelling
 ]
 
 [tool.ruff.lint.flake8-import-conventions.extend-aliases]
@@ -38,6 +41,10 @@ ignore = [
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+[tool.ruff.lint.pydoclint]
+# house rule: most functions have a one-line docstring; longer ones must document returns
+ignore-one-line-docstrings = true
 
 [tool.ruff.format]
 quote-style = "double"

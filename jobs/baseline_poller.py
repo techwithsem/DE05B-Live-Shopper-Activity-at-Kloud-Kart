@@ -36,7 +36,7 @@ SELECT coalesce(max(batch_id), -1) + 1 FROM processed_batches WHERE stream_name 
 def database_state(stream: str) -> tuple[set[str], int]:
     """the files this stream has already written, and the next batch number."""
     with connect() as conn:
-        done = {str(name) for (name,) in conn.execute(DONE_FILES, {"stream": stream})}
+        done = {str(row[0]) for row in conn.execute(DONE_FILES, {"stream": stream})}
         row = conn.execute(NEXT_BATCH, {"stream": stream}).fetchone()
     return done, int(row[0]) if row else 0
 

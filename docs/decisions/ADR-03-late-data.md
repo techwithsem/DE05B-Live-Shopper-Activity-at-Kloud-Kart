@@ -1,4 +1,4 @@
-# ADR 04: How late events are handled
+# ADR 03: How late events are handled
 
 - **Status:** accepted, 20 Dec 2026.
 - **Decision owner:** the data engineer on the Kloud Kart live feed.

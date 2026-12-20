@@ -8,7 +8,8 @@ difference it found, and exits with 1 when anything is off. run it in the contai
 stream read the files before the switch and the new one the files after it, so a check of
 one stream alone would report the other's files as missing. names can also be given:
     reconcile.py events_v2 events_v3
-with no argument it checks the job's own stream (STREAM_NAME).
+with no argument it checks the job's own stream (STREAM_NAME). streams that read the topic
+(names starting kafka_) are checked against the topic by reconcile_topic.py instead.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from typing import TYPE_CHECKING
 from kloudkart.db import connect
 from kloudkart.schema import FILE_PATTERNS
 from kloudkart.scoreboard import differences
-from kloudkart.settings import load_settings
+from kloudkart.settings import KAFKA_STREAM_PREFIX, Settings, load_settings
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -66,7 +67,9 @@ def lines_on_disk(landing_dir: Path) -> dict[str, int]:
     return {path.name: count_lines(path) for path in paths}
 
 
-def compare_files(on_disk: dict[str, int], recorded: dict[str, int]) -> list[str]:
+def compare_files(
+    on_disk: dict[str, int], recorded: dict[str, int], where: str = "on disk"
+) -> list[str]:
     """files not yet processed, files read before they were complete, and unknown files."""
     problems = []
     waiting = sorted(set(on_disk) - set(recorded))
@@ -74,9 +77,9 @@ def compare_files(on_disk: dict[str, int], recorded: dict[str, int]) -> list[str
         problems.append(f"{len(waiting)} landed file(s) not processed yet, first {waiting[0]}")
     unknown = sorted(set(recorded) - set(on_disk))
     if unknown:
-        problems.append(f"{len(unknown)} processed file(s) no longer on disk, first {unknown[0]}")
+        problems.append(f"{len(unknown)} processed file(s) no longer {where}, first {unknown[0]}")
     problems.extend(
-        f"{name}: {on_disk[name]} lines on disk, {recorded[name]} were read"
+        f"{name}: {on_disk[name]} lines {where}, {recorded[name]} were read"
         for name in sorted(set(on_disk) & set(recorded))
         if on_disk[name] != recorded[name]
     )
@@ -104,20 +107,26 @@ def compare_totals(totals: tuple[int, ...]) -> tuple[list[str], list[str]]:
 
 
 def chosen_streams(
-    conn: psycopg.Connection[TupleRow], argv: list[str], own_stream: str
+    conn: psycopg.Connection[TupleRow], argv: list[str], own_stream: str, *, topic: bool = False
 ) -> list[str]:
-    """the streams to check: every one on record with --all, the ones named, or the job's own."""
+    """the streams to check: every one on record with --all, the ones named, or the job's own.
+
+    --all takes the folder streams, or with topic=True the topic streams, never both: each
+    kind is counted against its own source.
+
+    Returns:
+        the stream names, sorted when they come from --all.
+    """
     if argv == ["--all"]:
-        return [str(row[0]) for row in conn.execute(ALL_STREAMS)]
+        names = [str(row[0]) for row in conn.execute(ALL_STREAMS)]
+        return [name for name in names if name.startswith(KAFKA_STREAM_PREFIX) == topic]
     return argv or [own_stream]
 
 
-def main(argv: list[str]) -> int:
-    """reconcile one or more streams and print the result."""
-    settings = load_settings()
-    on_disk = lines_on_disk(settings.landing_dir)
+def reconcile(argv: list[str], settings: Settings, at_source: dict[str, int], where: str) -> int:
+    """compare what the source holds with what the chosen streams recorded, and print it."""
     with connect() as conn:
-        streams = chosen_streams(conn, argv, settings.stream_name)
+        streams = chosen_streams(conn, argv, settings.stream_name, topic=settings.source == "kafka")
         params = {"streams": streams}
         recorded = {str(name): int(count) for name, count in conn.execute(FILE_COUNTS, params)}
         totals = conn.execute(STREAM_TOTALS, params).fetchone()
@@ -128,16 +137,27 @@ def main(argv: list[str]) -> int:
         return 1
     report, problems = compare_totals(tuple(int(value) for value in totals))
     report += [f"    {reason:<20}{count}" for reason, count in reasons]
-    problems += compare_files(on_disk, recorded)
+    problems += compare_files(at_source, recorded, where)
     if changed:
         problems.append(
             f"{len(changed)} {settings.scoreboard_table} cell(s) differ from a recount of events"
         )
     sys.stdout.write(
-        f"stream {', '.join(streams)}: {len(on_disk)} files on disk\n" + "\n".join(report) + "\n"
+        f"stream {', '.join(streams)}: {len(at_source)} files {where}\n" + "\n".join(report) + "\n"
     )
     sys.stdout.write("balanced\n" if not problems else "NOT balanced:\n- " + "\n- ".join(problems))
     return 1 if problems else 0
+
+
+def main(argv: list[str]) -> int:
+    """reconcile one or more folder streams against the files on disk."""
+    settings = load_settings()
+    if settings.source == "kafka":
+        sys.stderr.write(
+            f"{settings.stream_name} reads the topic: check it with reconcile_topic.py\n"
+        )
+        return 2
+    return reconcile(argv, settings, lines_on_disk(settings.landing_dir), "on disk")
 
 
 if __name__ == "__main__":

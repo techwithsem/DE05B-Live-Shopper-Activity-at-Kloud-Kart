@@ -48,6 +48,9 @@ def test_schema(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
 
     PGOPTIONS points every new connection at it, so the job's own code is tested unchanged
     and the live tables are never touched.
+
+    Yields:
+        the name of the schema.
     """
     name = f"test_{secrets.token_hex(4)}"
     with connect() as conn:

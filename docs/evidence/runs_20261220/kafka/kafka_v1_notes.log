@@ -1,0 +1,40 @@
+kafka_v1 start 2026-12-20T18:35:13.596Z
+generator start 2026-12-20T18:35:48.735Z
+killed 2026-12-20T18:37:22.873Z
+2026-12-20 18:37:16,487 INFO kafka_v1 batch 18: 77 lines, {'quarantined': 2, 'written': 75}
+26/12/20 18:37:20 INFO MicroBatchExecution: Committed offsets for batch 19. Metadata OffsetSeqMetadata(0,1797791840007,HashMap(spark.sql.streaming.stateStore.providerClass -> org.apache.spark.sql.execution.streaming.state.HDFSBackedStateStoreProvider, spark.sql.streaming.stateStore.rocksdb.formatVersion -> 5, spark.sql.streaming.stateStore.encodingFormat -> unsaferow, spark.sql.streaming.statefulOperator.useStrictDistribution -> true, spark.sql.streaming.flatMapGroupsWithState.stateFormatVersion -> 2, spark.sql.streaming.multipleWatermarkPolicy -> min, spark.sql.streaming.aggregation.stateFormatVersion -> 2, spark.sql.shuffle.partitions -> 200, spark.sql.streaming.join.stateFormatVersion -> 2, spark.sql.streaming.stateStore.compression.codec -> lz4, spark.sql.optimizer.pruneFiltersCanPruneStreamingSubplan -> false))
+2026-12-20 18:37:21,320 INFO kafka_v1 batch 19: 211 lines, {'duplicate': 6, 'quarantined': 4, 'written': 201}
+ batch_id | line_count |          started_at           
+----------+------------+-------------------------------
+       19 |        211 | 2026-12-20 18:37:21.277897+00
+       18 |         77 | 2026-12-20 18:37:16.456799+00
+       17 |        168 | 2026-12-20 18:37:11.541708+00
+(3 rows)
+
+/opt/kloudkart/checkpoints/kafka_v1/commits: 0 1 10 11 12 13 14 15 16 17 18 19 2 3 4 5 6 7 8 9  /opt/kloudkart/checkpoints/kafka_v1/offsets: 0 1 10 11 12 13 14 15 16 17 18 19 2 3 4 5 6 7 8 9 
+restart after kill 1 2026-12-20T18:37:41.496Z
+26/12/20 18:38:15 INFO MicroBatchExecution: Committed offsets for batc
+killed (2) 2026-12-20T18:38:17.875Z
+ batch_id | line_count |          started_at           
+----------+------------+-------------------------------
+       21 |        301 | 2026-12-20 18:38:17.238712+00
+       20 |       1090 | 2026-12-20 18:38:14.870908+00
+       19 |        211 | 2026-12-20 18:37:21.277897+00
+(3 rows)
+
+offsets: 20 21 commits: 20 21
+restart after kill 2 2026-12-20T18:38:36.388Z
+ batch_id | line_count |          started_at           
+----------+------------+-------------------------------
+       23 |        495 | 2026-12-20 18:39:40.293486+00
+       22 |       1578 | 2026-12-20 18:39:37.665099+00
+       21 |        301 | 2026-12-20 18:38:17.238712+00
+(3 rows)
+
+offsets: 23 24 commits: 22 23
+killed (3): batch 24 planned in offsets, not committed, not in processed_batches; kill time not printed (the watcher shell was killed with the job), between 18:39:40.397Z and 18:39:46Z
+restart after kill 3 2026-12-20T18:39:52.444Z
+generator end 2026-12-20T18:40:53.663Z
+kafka_v1 stopped with its stop file 2026-12-20T18:45:16.116Z
+final-code check: kafka_v1 restarted with STREAM_NAME=kafka_v1 (no SOURCE setting) 2026-12-20T19:00:52.830Z
+kafka_v1 stopped with its stop file after the final-code check 2026-12-20T19:03:18.971Z

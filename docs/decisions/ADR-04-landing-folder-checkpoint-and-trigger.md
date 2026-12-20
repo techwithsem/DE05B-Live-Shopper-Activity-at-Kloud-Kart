@@ -1,4 +1,4 @@
-# ADR 05: The landing folder, the checkpoint and the trigger, and how a checkpoint is retired
+# ADR 04: The landing folder, the checkpoint and the trigger, and how a checkpoint is retired
 
 - **Status:** accepted, 20 Dec 2026. Part 1 was decided after measuring both places on the
   same feed. Part 2 was used in drill 2 on a live feed
@@ -105,7 +105,7 @@ new table needs the day's history, or Nana's numbers would restart from zero at 
 One fact shapes the options. In this design the scoreboard is **not** kept in Spark's
 checkpoint. The job counts in PostgreSQL, inside the batch transaction (ADR 02). The
 checkpoint only records which files each batch read. So a rule change does not corrupt the
-checkpoint, as it would with a Spark windowed aggregation (ADR 04). The checkpoint still
+checkpoint, as it would with a Spark windowed aggregation (ADR 03). The checkpoint still
 "cannot absorb" the change in another sense: everything it has counted went into the old
 table, with the old rule.
 

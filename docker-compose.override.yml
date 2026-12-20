@@ -1,0 +1,34 @@
+# additions to the course's docker-compose.yml, which stays as shipped.
+# docker compose reads this file on top of docker-compose.yml by itself.
+#
+# the freshness alert as a service: docker starts it with the alerts profile and starts it
+# again if it crashes or the machine reboots, so nobody has to keep a terminal open.
+#   docker compose --profile alerts up -d
+services:
+  freshness_alert:
+    image: kloudkart-spark:4.1.3
+    profiles: ["alerts"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    # its own small share, so it never takes spark's 2 cpus (adr 05)
+    cpus: 0.25
+    mem_limit: 256m
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: ${PGDATABASE:-kloudkart}
+      PGUSER: ${PGUSER:-kloudkart}
+      PGPASSWORD: ${PGPASSWORD:?set PGPASSWORD in .env}
+      LANDING_DIR: /opt/kloudkart/landing
+      STREAM_NAME: ${ALERT_STREAM_NAME:-events_v3}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+    command: ["python3", "/opt/kloudkart/jobs/freshness_alert.py"]
+    volumes:
+      # read only: the alert only looks at the folder and the tables
+      - ${LANDING_DIR:-./landing}:/opt/kloudkart/landing:ro
+      - ./jobs:/opt/kloudkart/jobs:ro

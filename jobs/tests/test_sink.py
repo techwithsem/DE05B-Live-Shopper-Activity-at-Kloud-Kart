@@ -133,3 +133,14 @@ def test_every_line_of_a_file_is_accounted_for() -> None:
         b" FROM processed_files"
     )
     assert counts == [4, 1, 1, 1, 1]
+
+
+def test_a_batch_split_over_two_micro_batches_is_recorded_once() -> None:
+    """on a topic one feed batch can arrive in two parts; its file row adds both parts up."""
+    write_batch([stage_row()], 0, STREAM)
+    write_batch([stage_row(event_id="e-2", row_hash="content-2")], 1, STREAM)
+    with connect() as conn:
+        row = conn.execute(
+            b"SELECT batch_id, line_count, written_count FROM processed_files"
+        ).fetchone()
+    assert row == (1, 2, 2)

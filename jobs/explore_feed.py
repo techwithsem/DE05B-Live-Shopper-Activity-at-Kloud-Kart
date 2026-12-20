@@ -424,6 +424,9 @@ def build_report(files: list[FeedFile]) -> list[Table]:
 
     re-uploaded copies would count every value twice and look hours late, so the value
     tables use each file's first copy only; the repeat tables use every file.
+
+    Returns:
+        the markdown of each section, in the order the profile prints them.
     """
     every_line = all_lines(files)
     lines = all_lines(first_copies(files))

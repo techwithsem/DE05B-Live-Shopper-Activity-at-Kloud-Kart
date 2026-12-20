@@ -1,0 +1,10 @@
+freshness alert as a service (docker-compose.override.yml), 2026-12-20
+restart policy unless-stopped, cpus 250000000 nano, memory 268435456 bytes
+crash test: 'docker exec de05b-freshness_alert-1 kill -INT 1' raised KeyboardInterrupt in the checker at about 18:52:27Z
+after: status running, restart count 1, started again 2026-12-20T18:52:33.988694729Z
+log around the crash:
+Traceback (most recent call last):
+KeyboardInterrupt
+2026-12-20 18:52:41,701 INFO lag 0.0 s, firing False
+2026-12-20 18:52:51,746 INFO lag 0.0 s, firing False
+note: 'docker kill' is a manual stop to docker, so the policy does not restart after it (checked: status exited, restart count 0)

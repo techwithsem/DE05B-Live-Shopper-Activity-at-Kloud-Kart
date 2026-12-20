@@ -52,6 +52,9 @@ def parse_price(price: Column, currency: Column) -> Column:
     anything that is not a plain number gives null: the text values in the feed ("N/A",
     "GHS 240.00", "1,240.00") are the same few strings on many different products, so they
     are placeholders, not prices.
+
+    Returns:
+        a decimal column of cedis, null when the price or the currency is not usable.
     """
     text = F.trim(price)
     number = F.when(text.rlike(r"^[0-9]{1,9}(\.[0-9]{1,2})?$"), text.try_cast("decimal(14,2)"))

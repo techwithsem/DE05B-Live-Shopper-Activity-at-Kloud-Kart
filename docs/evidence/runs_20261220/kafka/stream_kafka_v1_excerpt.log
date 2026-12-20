@@ -1,0 +1,56 @@
+2026-12-20 18:35:38,785 INFO stream kafka_v1 started: reading topic shopper-events, checkpoint /opt/kloudkart/checkpoints/kafka_v1, scoreboard scoreboard_v3, a batch every 5 s
+2026-12-20 18:35:57,703 INFO kafka_v1 batch 1: 106 lines, {'written': 106}
+2026-12-20 18:35:59,410 INFO kafka_v1 batch 2: 157 lines, {'quarantined': 1, 'written': 156}
+2026-12-20 18:36:02,173 INFO kafka_v1 batch 3: 81 lines, {'written': 81}
+2026-12-20 18:36:07,043 INFO kafka_v1 batch 4: 70 lines, {'duplicate': 2, 'written': 68}
+2026-12-20 18:36:12,390 INFO kafka_v1 batch 5: 140 lines, {'quarantined': 3, 'written': 137}
+2026-12-20 18:36:17,432 INFO kafka_v1 batch 6: 195 lines, {'duplicate': 3, 'quarantined': 2, 'written': 190}
+2026-12-20 18:36:22,527 INFO kafka_v1 batch 7: 102 lines, {'written': 102}
+2026-12-20 18:36:27,098 INFO kafka_v1 batch 8: 86 lines, {'quarantined': 2, 'written': 84}
+2026-12-20 18:36:31,842 INFO kafka_v1 batch 9: 143 lines, {'quarantined': 6, 'written': 137}
+2026-12-20 18:36:36,298 INFO kafka_v1 batch 10: 112 lines, {'duplicate': 1, 'quarantined': 2, 'written': 109}
+2026-12-20 18:36:41,737 INFO kafka_v1 batch 11: 222 lines, {'quarantined': 4, 'written': 218}
+2026-12-20 18:36:46,616 INFO kafka_v1 batch 12: 106 lines, {'quarantined': 1, 'written': 105}
+2026-12-20 18:36:51,479 INFO kafka_v1 batch 13: 102 lines, {'quarantined': 3, 'written': 99}
+2026-12-20 18:36:56,640 INFO kafka_v1 batch 14: 82 lines, {'written': 82}
+2026-12-20 18:37:01,584 INFO kafka_v1 batch 15: 175 lines, {'duplicate': 6, 'quarantined': 2, 'written': 167}
+2026-12-20 18:37:06,074 INFO kafka_v1 batch 16: 92 lines, {'quarantined': 1, 'written': 91}
+2026-12-20 18:37:11,578 INFO kafka_v1 batch 17: 168 lines, {'duplicate': 3, 'written': 165}
+2026-12-20 18:37:16,487 INFO kafka_v1 batch 18: 77 lines, {'quarantined': 2, 'written': 75}
+26/12/20 18:37:20 INFO MicroBatchExecution: Committed offsets for batch 19.
+2026-12-20 18:37:21,320 INFO kafka_v1 batch 19: 211 lines, {'duplicate': 6, 'quarantined': 4, 'written': 201}
+2026-12-20 18:38:00,302 INFO stream kafka_v1 started: reading topic shopper-events, checkpoint /opt/kloudkart/checkpoints/kafka_v1, scoreboard scoreboard_v3, a batch every 5 s
+26/12/20 18:38:02 INFO MicroBatchExecution: Committed offsets for batch 20.
+2026-12-20 18:38:14,979 INFO kafka_v1 batch 20: 1090 lines, {'quarantined': 13, 'written': 1077}
+26/12/20 18:38:15 INFO MicroBatchExecution: Committed offsets for batch 21.
+2026-12-20 18:38:17,381 INFO kafka_v1 batch 21: 301 lines, {'quarantined': 4, 'written': 297}
+2026-12-20 18:39:07,451 INFO stream kafka_v1 started: reading topic shopper-events, checkpoint /opt/kloudkart/checkpoints/kafka_v1, scoreboard scoreboard_v3, a batch every 5 s
+26/12/20 18:39:14 INFO MicroBatchExecution: Committed offsets for batch 22.
+2026-12-20 18:39:37,887 INFO kafka_v1 batch 22: 1578 lines, {'duplicate': 10, 'quarantined': 27, 'written': 1541}
+26/12/20 18:39:38 INFO MicroBatchExecution: Committed offsets for batch 23.
+2026-12-20 18:39:40,397 INFO kafka_v1 batch 23: 495 lines, {'duplicate': 1, 'quarantined': 3, 'written': 491}
+2026-12-20 18:40:41,315 INFO stream kafka_v1 started: reading topic shopper-events, checkpoint /opt/kloudkart/checkpoints/kafka_v1, scoreboard scoreboard_v3, a batch every 5 s
+2026-12-20 18:41:06,931 INFO kafka_v1 batch 24: 116 lines, {'quarantined': 4, 'written': 112}
+2026-12-20 18:41:14,860 INFO kafka_v1 batch 25: 1798 lines, {'duplicate': 25, 'quarantined': 24, 'written': 1749}
+2026-12-20 18:43:06,883 INFO kafka_v1 batch 26: 197 lines, {'duplicate': 4, 'written': 193}
+2026-12-20 18:43:11,930 INFO kafka_v1 batch 27: 1030 lines, {'duplicate': 11, 'quarantined': 14, 'written': 1005}
+2026-12-20 18:43:18,495 INFO kafka_v1 batch 28: 370 lines, {'quarantined': 5, 'written': 365}
+2026-12-20 18:43:46,807 INFO kafka_v1 batch 29: 429 lines, {'duplicate': 426, 'quarantined': 3}
+2026-12-20 18:43:51,156 INFO kafka_v1 batch 30: 939 lines, {'duplicate': 925, 'quarantined': 14}
+2026-12-20 18:43:56,731 INFO kafka_v1 batch 31: 229 lines, {'duplicate': 227, 'quarantined': 2}
+2026-12-20 18:45:10,982 INFO stop file found: stopping kafka_v1 between batches
+2026-12-20 19:01:16,232 INFO stream kafka_v1 started: reading topic shopper-events, checkpoint /opt/kloudkart/checkpoints/kafka_v1, scoreboard scoreboard_v3, a batch every 5 s
+2026-12-20 19:01:29,326 INFO kafka_v1 batch 32: 106 lines, {'written': 106}
+2026-12-20 19:01:32,048 INFO kafka_v1 batch 33: 238 lines, {'quarantined': 2, 'written': 236}
+2026-12-20 19:01:34,142 INFO kafka_v1 batch 34: 70 lines, {'duplicate': 2, 'written': 68}
+2026-12-20 19:01:36,887 INFO kafka_v1 batch 35: 87 lines, {'quarantined': 2, 'written': 85}
+2026-12-20 19:01:41,617 INFO kafka_v1 batch 36: 53 lines, {'quarantined': 1, 'written': 52}
+2026-12-20 19:01:46,730 INFO kafka_v1 batch 37: 195 lines, {'duplicate': 3, 'quarantined': 2, 'written': 190}
+2026-12-20 19:01:51,577 INFO kafka_v1 batch 38: 102 lines, {'written': 102}
+2026-12-20 19:01:56,218 INFO kafka_v1 batch 39: 86 lines, {'quarantined': 2, 'written': 84}
+2026-12-20 19:02:01,621 INFO kafka_v1 batch 40: 143 lines, {'quarantined': 6, 'written': 137}
+2026-12-20 19:02:06,628 INFO kafka_v1 batch 41: 112 lines, {'duplicate': 1, 'quarantined': 2, 'written': 109}
+2026-12-20 19:02:11,561 INFO kafka_v1 batch 42: 222 lines, {'quarantined': 4, 'written': 218}
+2026-12-20 19:02:16,578 INFO kafka_v1 batch 43: 106 lines, {'quarantined': 1, 'written': 105}
+2026-12-20 19:02:21,623 INFO kafka_v1 batch 44: 102 lines, {'quarantined': 3, 'written': 99}
+2026-12-20 19:03:16,407 INFO stop file found: stopping kafka_v1 between batches

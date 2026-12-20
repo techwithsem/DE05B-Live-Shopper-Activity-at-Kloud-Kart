@@ -4,11 +4,12 @@ freshness lag = now minus the landing time of the oldest file that has landed bu
 yet in the tables. when nothing is waiting the lag is 0, so a quiet feed never raises a
 false alarm. the alert fires after 2 checks in a row over 30 seconds, reminds at most every
 15 minutes while it lasts, and clears after 2 checks in a row back under. the reasons for
-these numbers are in docs/decisions/ADR-06-freshness-alert.md.
+these numbers are in docs/decisions/ADR-05-freshness-alert.md.
 
-run it in its own container, so it never uses spark's 2 cpus:
+it runs as its own service, defined in docker-compose.override.yml, with a quarter of a
+cpu so it never uses spark's 2. docker starts it again if it crashes or the machine
+reboots; after a restart it begins with no alert firing and needs 2 checks to fire again:
     docker compose --profile alerts up -d
-    docker compose run --rm --no-deps spark python3 /opt/kloudkart/jobs/freshness_alert.py
 """
 
 from __future__ import annotations
@@ -71,7 +72,7 @@ def waiting_files(landing_dir: Path, done: set[str]) -> list[float]:
 def measure_lag(landing_dir: Path, stream: str) -> float:
     """seconds since the oldest waiting file landed, or 0 when nothing is waiting."""
     with connect() as conn:
-        done = {str(name) for (name,) in conn.execute(PROCESSED_FILES, {"stream": stream})}
+        done = {str(row[0]) for row in conn.execute(PROCESSED_FILES, {"stream": stream})}
     landed = waiting_files(landing_dir, done)
     return max(0.0, time.time() - min(landed)) if landed else 0.0
 

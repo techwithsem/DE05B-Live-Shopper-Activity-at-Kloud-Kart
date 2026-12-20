@@ -1,0 +1,11 @@
+stream kafka_v1: 99 files on the topic
+lines read            7805
+  header lines        0
+  events written      7640
+  duplicates skipped  57
+  quarantined         108
+    bad_quantity        43
+    bad_event_time      23
+    resent_copy         22
+    cut_short           20
+balanced

@@ -89,10 +89,10 @@ skipped with `batch 138 was applied before`. Both paths are covered by `test_sin
 
 | # | Action | Owner | Status |
 |---|---|---|---|
-| 1 | Move the checkpoint to a Docker volume (ADR 05) | data engineer on the feed | **Done** 07:02. Restarts now take 16 to 20 s. |
+| 1 | Move the checkpoint to a Docker volume (ADR 04) | data engineer on the feed | **Done** 07:02. Restarts now take 16 to 20 s. |
 | 2 | Refuse to start when the checkpoint is behind the database (lost, or an old copy) | data engineer on the feed | **Done**. Tested in `test_stream_events.py`. |
 | 3 | A clean stop between batches (stop file) for planned restarts | data engineer on the feed | **Done**. Used at 07:01:52 (stopped in 2.4 s) and in the alert demo. |
-| 4 | Run the freshness alert all the time, not just for demos | data engineer on the feed | Open. Needs a long-running service in the compose file. |
+| 4 | Run the freshness alert all the time, not just for demos | data engineer on the feed | **Done** 18:51 on 20 Dec. It is the `freshness_alert` service in `docker-compose.override.yml`, and Docker restarts it after a crash (tested: `docs/evidence/runs_20261220/freshness_alert_service.log`). It still needs a machine that stays on (follow-up 7). |
 | 5 | Start the job as a service that restarts on its own after a crash | data engineer on the feed | Open. Same change as 4. |
 | 6 | Repeat this drill on the instructor's unannounced run and update this file | data engineer on the feed | Open |
 

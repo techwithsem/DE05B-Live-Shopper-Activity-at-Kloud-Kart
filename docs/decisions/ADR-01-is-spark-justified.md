@@ -77,18 +77,21 @@ these becomes true, not at a volume we measured:
 **Tripling: everything survives, as it is.** Triple, and triple in a flash sale (176 events
 per second), stayed within 30 seconds on both designs, with no setting changed (table above).
 
-**A swap to a queue: everything after the read survives. The read and the file-based checks
-change.** This answer comes from reading the code against the generator's Kafka message
-layout, not from a run. The queue stretch was not built (README, "Not done").
+**A swap to a queue: everything after the read survives, and this is now proven, not only
+reasoned.** The stretch was built and run on 20 Dec 2026 against a Kafka-API topic, with three
+hard kills and a re-upload, and stayed balanced (ADR 06). The run found one thing that reading
+the code had missed: a feed batch can arrive in two micro-batches, so the per-file record had
+to add up instead of being inserted once.
 
-| Part | On a queue |
+| Part | On a queue (built and run, ADR 06) |
 |---|---|
-| Cleaning rules (`kloudkart/clean.py`), batch writer and its one transaction (`kloudkart/sink.py`), business key, scoreboard rule, SQL tables, rebuild | **Unchanged.** They take rows and a batch id, and do not care where the rows came from. |
-| The reader in `stream_events.py` | **Changes**: Spark's Kafka source instead of the text file source. The message's `batch_file` header gives the file name, and its timestamp gives the landing time. |
-| Archiving landed files | **Goes away.** The broker keeps messages for its retention period instead. |
-| `reconcile.py`, side "files on disk" | **Changes**: it would count messages per `batch_file` instead of lines in files. The database side is unchanged. |
-| Freshness alert | **Changes**: it would measure how far the job is behind the newest message, not the oldest waiting file. |
-| Where the job's position is kept | Spark's checkpoint, per partition, not consumer-group offsets. A lost checkpoint is recovered as in drill 2 (ADR 05, part 2), as long as the broker still holds the messages. |
+| Cleaning rules (`kloudkart/clean.py`), business key, scoreboard rule, SQL tables, rebuild | **Unchanged.** They take rows and a batch id, and do not care where the rows came from. |
+| Batch writer (`kloudkart/sink.py`) | **One clause changed**: a file name met again adds to its `processed_files` row. |
+| The reader in `stream_events.py` | **Changes**: Spark's Kafka source (`kloudkart/topic.py`) instead of the text file source. The `batch_file` header gives the file name, and the message timestamp the landing time. |
+| Archiving landed files | **Goes away.** The broker keeps messages for its retention period (7 days) instead. |
+| Reconciliation | **New entry point**, `reconcile_topic.py`: messages per `batch_file` on the topic instead of lines on disk. The database side and every check are shared. |
+| Freshness alert | **Would change** to measure consumer lag. Not built. |
+| Where the job's position is kept | Spark's checkpoint, per partition. No consumer group exists on the broker after the run. A lost checkpoint is recovered as in drill 2 (ADR 04, part 2), as long as the broker still holds the messages. |
 | The plain-Python poller | Would need its own offset tracking, written by hand. This is the main reason Spark gains ground on a queue (flip point above). |
 
 ## Decision

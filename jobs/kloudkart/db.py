@@ -17,6 +17,9 @@ def connect() -> psycopg.Connection[TupleRow]:
     """open a connection; psycopg reads PGHOST, PGUSER, PGPASSWORD and the rest by itself.
 
     no password and no connection string is ever written or printed by this code.
+
+    Returns:
+        an open connection; use it in a with block so it commits and closes.
     """
     return psycopg.connect(application_name="kloudkart")
 

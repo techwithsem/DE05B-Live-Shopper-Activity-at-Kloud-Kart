@@ -11,7 +11,7 @@ Raw outputs of every run quoted here: `docs/evidence/runs_20261220/`.
 | **Design under test** | its own container, **pinned to 2 CPUs and 4 GB** (the same limits for both designs) |
 | PostgreSQL 16 | its own container, not pinned (the same for both designs) |
 | Generator | the course's `event_generator.py --rate <n>`, on the laptop, writing to `./landing` |
-| Checkpoint (Spark) | Docker volume (ADR 05) |
+| Checkpoint (Spark) | Docker volume (ADR 04) |
 
 - **Repeatable:** each step is one command, `python tools/load_test.py <stream> <container>
   <rate> 3 [--flash-sale]`. It drives the generator for 3 minutes, waits 30 s, then prints the rate

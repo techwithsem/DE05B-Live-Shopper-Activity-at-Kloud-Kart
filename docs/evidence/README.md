@@ -2,7 +2,8 @@
 
 Raw outputs of the real runs that the documents quote. All runs took place on 20 Dec 2026,
 with times in UTC. The machine was the Spark container, pinned to 2 CPUs and 4 GB, on a
-laptop with an Intel i5-8265U and 15.8 GB of memory.
+laptop with an Intel i5-8265U and 15.8 GB of memory. The queue stretch added one Redpanda
+broker, pinned to 1 CPU and 1.5 GB.
 
 ## Write-ups
 
@@ -26,9 +27,13 @@ laptop with an Intel i5-8265U and 15.8 GB of memory.
 | `restart_after_power_loss_notes.log`, `gen_after_power_loss.log` | `docs/postmortem.md`, addendum |
 | `drill2_*_notes.log` | the two drill 2 write-ups |
 | `reconcile_after_*.log` | the reconciliations after each test |
-| `three_sinks.log` | ADR 03, the three-sink table |
+| `three_sinks.log` | ADR 02, the three-sink table |
 | `fresh_clone/` | `fresh_clone_run.md` |
+| `freshness_alert_service.log` | the alert as a service: restart policy, and Docker starting it again after a crash (runbook, section 4) |
+| `kafka/` | the queue stretch, ADR 06: the live feed onto the topic (`gen_kafka_live.log`), three kills and restarts (`kafka_v1_notes.log`, `stream_kafka_v1_excerpt.log`), latency, the re-upload sent twice (`gen_kafka_replay*.log`, `kafka_reupload_notes.log`), the reconciliations, and the final-code check (`gen_kafka_final_check.log`, `reconcile_kafka_final_code.log`) |
 
 **One edit after recording:** in the generator logs, the `landing :` line showed the local
 folder path. It was replaced with `<project folder>` or `<scratch clone>`, for privacy.
-Nothing else in any log was changed.
+`stream_kafka_v1_excerpt.log` keeps only the start, batch and stop lines of the job's
+log, with Spark's long offset metadata cut from the end of each line. Nothing else in any
+log was changed.

@@ -25,7 +25,7 @@ The job (stream name `events_v3` since drill 2) remembers where it is in a **che
 folder, `/opt/kloudkart/checkpoints/events_v3`
 inside the `spark` container. That folder lives on a Docker volume (`spark_checkpoints`,
 set by `CHECKPOINT_DIR=spark_checkpoints` in `.env`), not in the project folder: on the
-OneDrive project folder every restart took over a minute (ADR 05). Look at it with
+OneDrive project folder every restart took over a minute (ADR 04). Look at it with
 `docker compose exec spark ls /opt/kloudkart/checkpoints/events_v3`. The database also
 remembers every batch it applied (`processed_batches`) and every event it stored, so a
 batch or a file that arrives twice is never counted twice.
@@ -146,6 +146,13 @@ Do these in order and stop at the first that explains it:
 
 The alert clears by itself, with one `[RESOLVED]` email, once two checks in a row are
 under 30 seconds.
+
+**Is the alert itself running?** It is the `freshness_alert` service
+(`docker compose --profile alerts up -d`, defined in `docker-compose.override.yml`).
+`docker compose ps freshness_alert` should say `Up`, and `docker compose logs --tail 3
+freshness_alert` should show a `lag ... s` line from the last 10 seconds. Docker restarts it
+by itself after a crash; after `docker kill` or `docker compose stop` it stays down until it
+is started again. After any restart it begins with no alert firing.
 
 ## 5. Drill 1: the job was killed in the middle of a batch
 
@@ -286,3 +293,30 @@ rehearsal without a rule change is in
 - Never use `docker compose down -v`: `-v` deletes the database.
 - Never put a password anywhere but `.env`, and never print `.env`.
 - Never raise the Spark container above 2 CPUs and 4 GB to make a number look better.
+
+## 9. Running on the topic instead of the folder (the stretch)
+
+Written after the stretch run on 20 Dec 2026, from what that run showed; the drills above
+were written before their runs. Use it only if the shop has decided to swap (ADR 06). The
+job, the tables and every check are the same; these are the differences.
+
+1. **Start:** the broker, then the job with `-e STREAM_NAME=kafka_v1`: a stream whose name
+   starts with `kafka_` reads the topic. Commands are in the README, "Reading a queue
+   instead of the folder".
+2. **Stop:** `docker compose exec spark touch /opt/kloudkart/checkpoints/kafka_v1.stop`.
+3. **Reconcile:** `reconcile_topic.py --all` with `spark-submit` and `--driver-memory 1g`,
+   so it fits beside the running job inside the container's 4 GB. `reconcile.py` refuses a
+   topic stream and says so.
+4. **Killed mid-batch:** exactly as drill 1. Proven on 20 Dec: batch 24 was planned, not
+   written, and applied once after the restart (`docs/evidence/runs_20261220/kafka/`).
+5. **Before any planned stop longer than a few days, raise the topic's retention** above
+   the planned downtime:
+   `docker compose exec redpanda rpk topic alter-config shopper-events --set retention.ms=<ms>`.
+   The default is 7 days. A job that comes back after its messages were deleted stops with
+   a data-loss error, on purpose: the events are gone from the broker, and the gap has to
+   be written up, not skipped.
+6. **Checkpoint lost:** there is no consumer group on the broker to fall back on. Start a
+   new stream name, as in drill 2. It re-reads every message the broker still keeps, and
+   the business key turns all of them into duplicates. Expect it to take a while; check
+   with `reconcile_topic.py` when it has caught up.
+

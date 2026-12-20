@@ -1,0 +1,65 @@
+"""tests for the plain python poller; they run in the container on postgresql."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import pytest
+
+from baseline_poller import database_state, landed_files, run_once
+from kloudkart.db import connect
+from kloudkart.settings import Settings
+from tests.feed_files import write_feed_file
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+pytestmark = [pytest.mark.container, pytest.mark.usefixtures("test_schema")]
+
+STREAM = "poller_test"
+
+
+def poller_settings(landing: Path, max_files: int = 50) -> Settings:
+    """settings for a poller watching a scratch landing folder."""
+    return Settings(landing, landing / "cp", STREAM, "scoreboard_v3", 1, max_files, 30)
+
+
+def test_a_round_writes_new_files_and_archives_them(tmp_path: Path) -> None:
+    """every new file is written once and moved to the archive; a second round finds none."""
+    write_feed_file(tmp_path, "events_000001_a.csv", 2)
+    write_feed_file(tmp_path, "events_000002_b.csv", 3, first=10)
+    settings = poller_settings(tmp_path)
+    assert run_once(settings) == 2
+    assert landed_files(tmp_path) == []
+    assert sorted(path.name for path in settings.archive_dir.iterdir()) == [
+        "events_000001_a.csv",
+        "events_000002_b.csv",
+    ]
+    assert run_once(settings) == 0
+    done, next_batch = database_state(STREAM)
+    assert done == {"events_000001_a.csv", "events_000002_b.csv"}
+    assert next_batch == 1
+    with connect() as conn:
+        row = conn.execute("SELECT count(*) FROM events").fetchone()
+    assert row is not None
+    assert row[0] == 5
+
+
+def test_a_file_written_before_a_crash_is_only_moved(tmp_path: Path) -> None:
+    """a file already recorded but still in the folder is archived, not written again."""
+    write_feed_file(tmp_path, "events_000001_a.csv", 2)
+    settings = poller_settings(tmp_path)
+    run_once(settings)
+    # put it back, as if the crash came after the commit but before the move
+    (settings.archive_dir / "events_000001_a.csv").rename(tmp_path / "events_000001_a.csv")
+    assert run_once(settings) == 0
+    assert landed_files(tmp_path) == []
+
+
+def test_a_round_takes_at_most_the_file_limit(tmp_path: Path) -> None:
+    """the oldest files go first, and no more than the limit in one round."""
+    for number in range(1, 4):
+        write_feed_file(tmp_path, f"events_00000{number}_x.csv", 1, first=number)
+    settings = poller_settings(tmp_path, max_files=2)
+    assert run_once(settings) == 2
+    assert run_once(settings) == 1

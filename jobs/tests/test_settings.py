@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from kloudkart.settings import load_settings
+from kloudkart.settings import load_settings, load_topic_settings
 
 
 def test_defaults_match_the_container_paths(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -58,3 +58,19 @@ def test_odd_table_names_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SCOREBOARD_TABLE", "scoreboard; drop table events")
     with pytest.raises(ValueError, match="SCOREBOARD_TABLE"):
         load_settings()
+
+
+def test_a_kafka_stream_reads_the_topic(monkeypatch: pytest.MonkeyPatch) -> None:
+    """a stream named kafka_... reads the topic docker-compose names; others read the folder."""
+    for name in ("KAFKA_TOPIC", "KAFKA_BOOTSTRAP", "MAX_OFFSETS_PER_TRIGGER"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("STREAM_NAME", "kafka_v1")
+    assert load_settings().source == "kafka"
+    topic = load_topic_settings()
+    assert (topic.bootstrap, topic.topic, topic.max_offsets_per_trigger) == (
+        "redpanda:9092",
+        "shopper-events",
+        5000,
+    )
+    monkeypatch.setenv("STREAM_NAME", "events_v4")
+    assert load_settings().source == "folder"

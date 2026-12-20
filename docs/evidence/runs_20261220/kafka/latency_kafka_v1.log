@@ -1,0 +1,17 @@
+stream kafka_v1, 99 files, window start to now
+landed to queryable: median 28.8 s, p95 82.2 s, worst 93.4 s
+files over 30 s: 48. the 30 s target did NOT hold.
+
+stream kafka_v1, 31 files, window 2026-12-20T18:35:00Z to 2026-12-20T18:37:22Z
+landed to queryable: median 4.4 s, p95 7.5 s, worst 53.8 s
+files over 30 s: 1. the 30 s target did NOT hold.
+             file_name             | batch_id |         landed_at          |         committed_at          | seconds 
+-----------------------------------+----------+----------------------------+-------------------------------+---------
+ events_000032_20261220T183721.csv |       20 | 2026-12-20 18:37:21.2+00   | 2026-12-20 18:38:14.971116+00 |    53.8
+ events_000002_20261220T183549.csv |        1 | 2026-12-20 18:35:49.976+00 | 2026-12-20 18:35:57.697128+00 |     7.7
+ events_000007_20261220T183605.csv |        5 | 2026-12-20 18:36:05.148+00 | 2026-12-20 18:36:12.36968+00  |     7.2
+(3 rows)
+
+stream kafka_v1, 30 files, window 2026-12-20T18:35:00Z to 2026-12-20T18:37:19Z
+landed to queryable: median 4.3 s, p95 7.0 s, worst 7.7 s
+files over 30 s: 0. the 30 s target held.

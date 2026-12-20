@@ -1,0 +1,26 @@
+offsets in the database, RESUME_FROM, and the freshness alert on a topic stream (all times UTC)
+machine: spark container pinned to 2 cpus and 4 GB; redpanda v26.2.3, 1 cpu and 1.5 GB; database kloudkart_kafka
+events_v3 stopped by its stop file, to free memory for one topic job at a time 2026-12-20T21:30:18.982Z
+events_v3 stopped cleanly between batches 2026-12-20T21:30:35.346Z
+kafka_v1 start with the new code, from its own checkpoint 2026-12-20T21:31:03.997Z
+feed A to the topic (1 minute), kafka_v1 running 2026-12-20T21:31:28.621Z
+feed A ended 2026-12-20T21:32:30.619Z
+kafka_v1 stop file 2026-12-20T21:33:00.998Z
+kafka_v1 stopped cleanly 2026-12-20T21:33:06.127Z
+kafka_v2 start: new checkpoint, RESUME_FROM=kafka_v1 2026-12-20T21:33:14.554Z
+21:33:12 windows "Critical Battery Trigger Met"; the laptop slept from 21:33:16 until about 21:50:00 (Kernel-Power events 524, 42, 507; the charger connection kept dropping). kafka_v2's start command went in at 21:33:14 and spark's first line is 21:50:11, so those 17 minutes are the sleep, not the start.
+2026-12-20 21:50:21,058 INFO RESUME_FROM=kafka_v1: a new checkpoint starts at {"shopper-events": {"0": 4907, "1": 4727, "2": 4609}}
+2026-12-20 21:50:24,506 INFO stream kafka_v2 started: reading topic shopper-events, checkpoint /opt/kloudkart/checkpoints/kafka_v2, scoreboard scoreboard_v3, a batch every 5 s
+alert for kafka_v2 started (one-off container, image kloudkart-alert:1.0) 2026-12-20T21:51:19.729Z
+alert for kafka_v2 restarted to keep only kafka-python's warnings in its log 2026-12-20T21:52:10.534Z
+feed B to the topic (1 minute), kafka_v2 running 2026-12-20T21:52:38.691Z
+feed B ended 2026-12-20T21:53:40.775Z
+kafka_v2 stop file, so feed C waits unread 2026-12-20T21:53:59.814Z
+kafka_v2 stopped cleanly 2026-12-20T21:54:03.892Z
+feed C to the topic (1 minute), kafka_v2 stopped 2026-12-20T21:54:09.712Z
+feed C ended 2026-12-20T21:55:11.614Z
+kafka_v2 restart from its own checkpoint, no RESUME_FROM 2026-12-20T21:55:21.267Z
+kafka_v2 stop file 2026-12-20T21:56:21.810Z
+kafka_v2 stopped cleanly 2026-12-20T21:56:31.223Z
+alert for kafka_v2 stopped (docker stop; the container removes itself) 2026-12-20T21:56:35.577Z
+events_v3 restarted with the runbook's command after the topic demo 2026-12-20T21:57:21.552Z

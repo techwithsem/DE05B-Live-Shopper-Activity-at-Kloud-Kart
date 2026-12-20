@@ -1,0 +1,16 @@
+snapshot 2: kafka_v2 started from kafka_v1's position, no new messages yet 2026-12-20T21:51:13.114Z
+PARTITION  LEADER  EPOCH  REPLICAS  LOG-START-OFFSET  HIGH-WATERMARK
+0          0       1      [0]       0                 4907
+1          0       1      [0]       0                 4727
+2          0       1      [0]       0                 4609
+topic_offsets: stream, topic, partition, next_offset, batch_id, updated_at
+   kafka_v1 shopper-events 0 4907 57 21:32:32.625
+   kafka_v1 shopper-events 1 4727 57 21:32:32.625
+   kafka_v1 shopper-events 2 4609 57 21:32:32.625
+   kafka_v2 shopper-events 0 4907 -1 21:50:21.028
+   kafka_v2 shopper-events 1 4727 -1 21:50:21.028
+   kafka_v2 shopper-events 2 4609 -1 21:50:21.028
+processed_files per stream: files, lines, written, duplicates, quarantined, headers
+   kafka_v1 159 14243 12385 1662 196 0
+processed_batches per stream: batches, first, last
+   kafka_v1 57 1 57

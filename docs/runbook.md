@@ -321,8 +321,30 @@ job, the tables and every check are the same; these are the differences.
    The default is 7 days. A job that comes back after its messages were deleted stops with
    a data-loss error, on purpose: the events are gone from the broker, and the gap has to
    be written up, not skipped.
-6. **Checkpoint lost:** there is no consumer group on the broker to fall back on. Start a
-   new stream name, as in drill 2. It re-reads every message the broker still keeps, and
-   the business key turns all of them into duplicates. Expect it to take a while; check
-   with `reconcile_topic.py` when it has caught up.
+6. **Checkpoint lost:** there is no consumer group on the broker to fall back on, but every
+   batch also records where it ended, per partition, in the table `topic_offsets`, in the
+   same transaction as its rows. Start a new stream name, as in drill 2, and tell it to
+   start there: add `-e STREAM_NAME=kafka_v2 -e RESUME_FROM=kafka_v1` to the start
+   command.
+   - Stop the old stream first, if it still runs. Two streams reading at once would read
+     the same messages twice.
+   - The job logs `RESUME_FROM=kafka_v1: a new checkpoint starts at {...}`, and the new
+     stream's start appears in `topic_offsets` at once, as batch -1.
+   - `RESUME_FROM` counts only while the new checkpoint is empty. Later restarts carry on
+     from the new stream's own checkpoint, so leaving it set does no harm.
+   - Check with `reconcile_topic.py --all`. It counts the old and the new stream together:
+     a feed batch split between them adds up, and a batch read twice shows up as double.
+   - Without `RESUME_FROM`, the new stream re-reads every message the broker still keeps.
+     The business key turns them into duplicates: safe, but slow.
+7. **The freshness alert on a topic stream:** the alert service watches one stream, so start
+   a second one for the topic stream, with its database:
+   `docker compose run -d --rm --no-deps --name alert_kafka_v2 -e STREAM_NAME=kafka_v2 -e PGDATABASE=kloudkart_kafka freshness_alert`.
+   It measures how long ago the oldest message the stream has not read was sent, from the
+   stream's position in `topic_offsets`. It joins no consumer group and commits nothing, so
+   it never moves the stream's position. Section 4 applies unchanged. Stop it with
+   `docker stop alert_kafka_v2`.
+
+Items 6 and 7 were rewritten on 20 Dec 2026, once each batch kept its position in the
+database (ADR 06), and were then proven on a live feed
+(`docs/evidence/runs_20261220/kafka_resume/`).
 

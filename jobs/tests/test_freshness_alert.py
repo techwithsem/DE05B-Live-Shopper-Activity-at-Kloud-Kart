@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import smtplib
 import time
@@ -93,6 +94,7 @@ def test_the_loop_sends_one_email_for_a_stale_feed(
     with pytest.raises(LoopStoppedError):
         freshness_alert.main()
     assert pauses == [10, 10, 10]
+    assert logging.getLogger("kafka").level == logging.WARNING
     smtp.assert_called_once_with("mailpit", 1025, timeout=10)
     sent = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
     assert sent["Subject"].startswith("[FIRING] live shopper data is ")

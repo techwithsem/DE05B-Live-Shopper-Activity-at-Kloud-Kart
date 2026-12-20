@@ -1,0 +1,19 @@
+snapshot 3: kafka_v2 caught up after feed C 2026-12-20T21:56:19.883Z
+PARTITION  LEADER  EPOCH  REPLICAS  LOG-START-OFFSET  HIGH-WATERMARK
+0          0       1      [0]       0                 6094
+1          0       1      [0]       0                 5811
+2          0       1      [0]       0                 5582
+topic_offsets: stream, topic, partition, next_offset, batch_id, updated_at
+   kafka_v1 shopper-events 0 4907 57 21:32:32.625
+   kafka_v1 shopper-events 1 4727 57 21:32:32.625
+   kafka_v1 shopper-events 2 4609 57 21:32:32.625
+   kafka_v2 shopper-events 0 6094 14 21:55:48.882
+   kafka_v2 shopper-events 1 5811 14 21:55:48.882
+   kafka_v2 shopper-events 2 5582 14 21:55:48.882
+processed_files per stream: files, lines, written, duplicates, quarantined, headers
+   kafka_v1 159 14243 12385 1662 196 0
+   kafka_v2 40 3244 3181 12 51 0
+processed_batches per stream: batches, first, last
+   kafka_v1 57 1 57
+   kafka_v2 14 1 14
+BROKER  GROUP

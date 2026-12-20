@@ -1,0 +1,13 @@
+reconcile_topic.py --all (kafka_v1 and kafka_v2 together), spark container 2 cpus 4 GB, driver 1g 2026-12-20T21:56:41.571Z
+stream kafka_v1, kafka_v2: 199 files on the topic
+lines read            17487
+  header lines        0
+  events written      15566
+  duplicates skipped  1674
+  quarantined         247
+    bad_quantity        115
+    cut_short           50
+    resent_copy         49
+    bad_event_time      33
+balanced
+exit code 0

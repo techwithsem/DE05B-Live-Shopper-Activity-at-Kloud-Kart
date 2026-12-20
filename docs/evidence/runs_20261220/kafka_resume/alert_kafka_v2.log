@@ -1,0 +1,133 @@
+2026-12-20 21:51:22,325 INFO IO loop starting (client_id=kloudkart-freshness-alert)
+2026-12-20 21:51:22,325 INFO Attempting bootstrap to bootstrap-0 at redpanda:9092 (rack None)
+2026-12-20 21:51:22,325 INFO Initializing connection for node_id bootstrap-0 at redpanda:9092 (rack=None)
+2026-12-20 21:51:22,328 INFO <KafkaTCPTransport [172.19.0.4:9092<-60956]>: connected to <socket.socket fd=6, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('172.19.0.7', 60956), raddr=('172.19.0.4', 9092)>
+2026-12-20 21:51:22,331 INFO <KafkaConnection node_id=bootstrap-0 host=[172.19.0.4:9092<-60956] broker_version=unknown (initializing)>: Broker version identified as 3.1
+2026-12-20 21:51:22,331 INFO <KafkaConnection node_id=bootstrap-0 host=[172.19.0.4:9092<-60956] broker_version=(3, 1) (connected)>: Connected
+2026-12-20 21:51:22,336 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 0, coordinators: 0)
+2026-12-20 21:51:22,336 INFO Bootstrap complete: ClusterMetadata(brokers: 1, topics: 0, coordinators: 0)
+2026-12-20 21:51:22,336 INFO Closing bootstrap connection bootstrap-0
+2026-12-20 21:51:22,336 INFO <KafkaTCPTransport [172.19.0.4:9092<-60956]>: Closing transport
+2026-12-20 21:51:22,336 INFO <KafkaConnection node_id=bootstrap-0 broker_version=(3, 1) (disconnected)>: Connection closed
+2026-12-20 21:51:22,337 INFO Starting metadata refresh loop
+2026-12-20 21:51:22,436 INFO Initializing connection for node_id 0 at redpanda:9092 (rack=None)
+2026-12-20 21:51:22,438 INFO <KafkaTCPTransport [172.19.0.4:9092<-60970]>: connected to <socket.socket fd=6, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('172.19.0.7', 60970), raddr=('172.19.0.4', 9092)>
+2026-12-20 21:51:22,440 INFO <KafkaConnection node_id=0 host=[172.19.0.4:9092<-60970] broker_version=(3, 1) (connected)>: Connected
+2026-12-20 21:51:22,442 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 1, coordinators: 0)
+2026-12-20 21:51:22,448 INFO <KafkaTCPTransport [172.19.0.4:9092<-60970]>: Closing transport
+2026-12-20 21:51:22,448 INFO <KafkaConnection node_id=0 broker_version=(3, 1) (disconnected)>: Connection closed
+2026-12-20 21:51:22,449 INFO Stopping metadata refresh loop
+2026-12-20 21:51:22,449 INFO IO loop exited cleanly (client_id=kloudkart-freshness-alert, stop=True)
+2026-12-20 21:51:22,449 INFO lag 0.0 s, firing False
+2026-12-20 21:51:32,519 INFO IO loop starting (client_id=kloudkart-freshness-alert)
+2026-12-20 21:51:32,520 INFO Attempting bootstrap to bootstrap-0 at redpanda:9092 (rack None)
+2026-12-20 21:51:32,520 INFO Initializing connection for node_id bootstrap-0 at redpanda:9092 (rack=None)
+2026-12-20 21:51:32,522 INFO <KafkaTCPTransport [172.19.0.4:9092<-50826]>: connected to <socket.socket fd=6, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('172.19.0.7', 50826), raddr=('172.19.0.4', 9092)>
+2026-12-20 21:51:32,523 INFO <KafkaConnection node_id=bootstrap-0 host=[172.19.0.4:9092<-50826] broker_version=unknown (initializing)>: Broker version identified as 3.1
+2026-12-20 21:51:32,523 INFO <KafkaConnection node_id=bootstrap-0 host=[172.19.0.4:9092<-50826] broker_version=(3, 1) (connected)>: Connected
+2026-12-20 21:51:32,525 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 0, coordinators: 0)
+2026-12-20 21:51:32,525 INFO Bootstrap complete: ClusterMetadata(brokers: 1, topics: 0, coordinators: 0)
+2026-12-20 21:51:32,525 INFO Closing bootstrap connection bootstrap-0
+2026-12-20 21:51:32,525 INFO <KafkaTCPTransport [172.19.0.4:9092<-50826]>: Closing transport
+2026-12-20 21:51:32,525 INFO <KafkaConnection node_id=bootstrap-0 broker_version=(3, 1) (disconnected)>: Connection closed
+2026-12-20 21:51:32,526 INFO Starting metadata refresh loop
+2026-12-20 21:51:32,626 INFO Initializing connection for node_id 0 at redpanda:9092 (rack=None)
+2026-12-20 21:51:32,628 INFO <KafkaTCPTransport [172.19.0.4:9092<-50830]>: connected to <socket.socket fd=6, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('172.19.0.7', 50830), raddr=('172.19.0.4', 9092)>
+2026-12-20 21:51:32,629 INFO <KafkaConnection node_id=0 host=[172.19.0.4:9092<-50830] broker_version=(3, 1) (connected)>: Connected
+2026-12-20 21:51:32,630 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 1, coordinators: 0)
+2026-12-20 21:51:32,633 INFO <KafkaTCPTransport [172.19.0.4:9092<-50830]>: Closing transport
+2026-12-20 21:51:32,633 INFO <KafkaConnection node_id=0 broker_version=(3, 1) (disconnected)>: Connection closed
+2026-12-20 21:51:32,634 INFO Stopping metadata refresh loop
+2026-12-20 21:51:32,634 INFO IO loop exited cleanly (client_id=kloudkart-freshness-alert, stop=True)
+2026-12-20 21:51:32,634 INFO lag 0.0 s, firing False
+2026-12-20 21:51:42,664 INFO IO loop starting (client_id=kloudkart-freshness-alert)
+2026-12-20 21:51:42,665 INFO Attempting bootstrap to bootstrap-0 at redpanda:9092 (rack None)
+2026-12-20 21:51:42,665 INFO Initializing connection for node_id bootstrap-0 at redpanda:9092 (rack=None)
+2026-12-20 21:51:42,666 INFO <KafkaTCPTransport [172.19.0.4:9092<-52484]>: connected to <socket.socket fd=6, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('172.19.0.7', 52484), raddr=('172.19.0.4', 9092)>
+2026-12-20 21:51:42,668 INFO <KafkaConnection node_id=bootstrap-0 host=[172.19.0.4:9092<-52484] broker_version=unknown (initializing)>: Broker version identified as 3.1
+2026-12-20 21:51:42,668 INFO <KafkaConnection node_id=bootstrap-0 host=[172.19.0.4:9092<-52484] broker_version=(3, 1) (connected)>: Connected
+2026-12-20 21:51:42,669 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 0, coordinators: 0)
+2026-12-20 21:51:42,669 INFO Bootstrap complete: ClusterMetadata(brokers: 1, topics: 0, coordinators: 0)
+2026-12-20 21:51:42,669 INFO Closing bootstrap connection bootstrap-0
+2026-12-20 21:51:42,669 INFO <KafkaTCPTransport [172.19.0.4:9092<-52484]>: Closing transport
+2026-12-20 21:51:42,670 INFO <KafkaConnection node_id=bootstrap-0 broker_version=(3, 1) (disconnected)>: Connection closed
+2026-12-20 21:51:42,670 INFO Starting metadata refresh loop
+2026-12-20 21:51:42,769 INFO Initializing connection for node_id 0 at redpanda:9092 (rack=None)
+2026-12-20 21:51:42,771 INFO <KafkaTCPTransport [172.19.0.4:9092<-52486]>: connected to <socket.socket fd=6, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('172.19.0.7', 52486), raddr=('172.19.0.4', 9092)>
+2026-12-20 21:51:42,772 INFO <KafkaConnection node_id=0 host=[172.19.0.4:9092<-52486] broker_version=(3, 1) (connected)>: Connected
+2026-12-20 21:51:42,773 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 1, coordinators: 0)
+2026-12-20 21:51:42,777 INFO <KafkaTCPTransport [172.19.0.4:9092<-52486]>: Closing transport
+2026-12-20 21:51:42,777 INFO <KafkaConnection node_id=0 broker_version=(3, 1) (disconnected)>: Connection closed
+2026-12-20 21:51:42,777 INFO Stopping metadata refresh loop
+2026-12-20 21:51:42,777 INFO IO loop exited cleanly (client_id=kloudkart-freshness-alert, stop=True)
+2026-12-20 21:51:42,778 INFO lag 0.0 s, firing False
+2026-12-20 21:51:52,802 INFO IO loop starting (client_id=kloudkart-freshness-alert)
+2026-12-20 21:51:52,803 INFO Attempting bootstrap to bootstrap-0 at redpanda:9092 (rack None)
+2026-12-20 21:51:52,803 INFO Initializing connection for node_id bootstrap-0 at redpanda:9092 (rack=None)
+2026-12-20 21:51:52,804 INFO <KafkaTCPTransport [172.19.0.4:9092<-40518]>: connected to <socket.socket fd=6, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('172.19.0.7', 40518), raddr=('172.19.0.4', 9092)>
+2026-12-20 21:51:52,806 INFO <KafkaConnection node_id=bootstrap-0 host=[172.19.0.4:9092<-40518] broker_version=unknown (initializing)>: Broker version identified as 3.1
+2026-12-20 21:51:52,806 INFO <KafkaConnection node_id=bootstrap-0 host=[172.19.0.4:9092<-40518] broker_version=(3, 1) (connected)>: Connected
+2026-12-20 21:51:52,807 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 0, coordinators: 0)
+2026-12-20 21:51:52,807 INFO Bootstrap complete: ClusterMetadata(brokers: 1, topics: 0, coordinators: 0)
+2026-12-20 21:51:52,807 INFO Closing bootstrap connection bootstrap-0
+2026-12-20 21:51:52,807 INFO <KafkaTCPTransport [172.19.0.4:9092<-40518]>: Closing transport
+2026-12-20 21:51:52,807 INFO <KafkaConnection node_id=bootstrap-0 broker_version=(3, 1) (disconnected)>: Connection closed
+2026-12-20 21:51:52,807 INFO Starting metadata refresh loop
+2026-12-20 21:51:52,908 INFO Initializing connection for node_id 0 at redpanda:9092 (rack=None)
+2026-12-20 21:51:52,911 INFO <KafkaTCPTransport [172.19.0.4:9092<-40522]>: connected to <socket.socket fd=6, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('172.19.0.7', 40522), raddr=('172.19.0.4', 9092)>
+2026-12-20 21:51:52,913 INFO <KafkaConnection node_id=0 host=[172.19.0.4:9092<-40522] broker_version=(3, 1) (connected)>: Connected
+2026-12-20 21:51:52,915 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 1, coordinators: 0)
+2026-12-20 21:51:52,921 INFO <KafkaTCPTransport [172.19.0.4:9092<-40522]>: Closing transport
+2026-12-20 21:51:52,922 INFO <KafkaConnection node_id=0 broker_version=(3, 1) (disconnected)>: Connection closed
+2026-12-20 21:51:52,922 INFO Stopping metadata refresh loop
+2026-12-20 21:51:52,923 INFO IO loop exited cleanly (client_id=kloudkart-freshness-alert, stop=True)
+2026-12-20 21:51:52,923 INFO lag 0.0 s, firing False
+2026-12-20 21:52:02,958 INFO IO loop starting (client_id=kloudkart-freshness-alert)
+2026-12-20 21:52:02,958 INFO Attempting bootstrap to bootstrap-0 at redpanda:9092 (rack None)
+2026-12-20 21:52:02,958 INFO Initializing connection for node_id bootstrap-0 at redpanda:9092 (rack=None)
+2026-12-20 21:52:02,961 INFO <KafkaTCPTransport [172.19.0.4:9092<-43706]>: connected to <socket.socket fd=6, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('172.19.0.7', 43706), raddr=('172.19.0.4', 9092)>
+2026-12-20 21:52:02,962 INFO <KafkaConnection node_id=bootstrap-0 host=[172.19.0.4:9092<-43706] broker_version=unknown (initializing)>: Broker version identified as 3.1
+2026-12-20 21:52:02,962 INFO <KafkaConnection node_id=bootstrap-0 host=[172.19.0.4:9092<-43706] broker_version=(3, 1) (connected)>: Connected
+2026-12-20 21:52:02,964 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 0, coordinators: 0)
+2026-12-20 21:52:02,965 INFO Bootstrap complete: ClusterMetadata(brokers: 1, topics: 0, coordinators: 0)
+2026-12-20 21:52:02,965 INFO Closing bootstrap connection bootstrap-0
+2026-12-20 21:52:02,965 INFO <KafkaTCPTransport [172.19.0.4:9092<-43706]>: Closing transport
+2026-12-20 21:52:02,965 INFO <KafkaConnection node_id=bootstrap-0 broker_version=(3, 1) (disconnected)>: Connection closed
+2026-12-20 21:52:02,966 INFO Starting metadata refresh loop
+2026-12-20 21:52:03,066 INFO Initializing connection for node_id 0 at redpanda:9092 (rack=None)
+2026-12-20 21:52:03,067 INFO <KafkaTCPTransport [172.19.0.4:9092<-43710]>: connected to <socket.socket fd=6, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('172.19.0.7', 43710), raddr=('172.19.0.4', 9092)>
+2026-12-20 21:52:03,069 INFO <KafkaConnection node_id=0 host=[172.19.0.4:9092<-43710] broker_version=(3, 1) (connected)>: Connected
+2026-12-20 21:52:03,070 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 1, coordinators: 0)
+2026-12-20 21:52:03,074 INFO <KafkaTCPTransport [172.19.0.4:9092<-43710]>: Closing transport
+2026-12-20 21:52:03,074 INFO <KafkaConnection node_id=0 broker_version=(3, 1) (disconnected)>: Connection closed
+2026-12-20 21:52:03,075 INFO Stopping metadata refresh loop
+2026-12-20 21:52:03,075 INFO IO loop exited cleanly (client_id=kloudkart-freshness-alert, stop=True)
+2026-12-20 21:52:03,075 INFO lag 0.0 s, firing False
+2026-12-20 21:52:12,673 INFO lag 0.0 s, firing False
+2026-12-20 21:52:22,863 INFO lag 0.0 s, firing False
+2026-12-20 21:52:33,015 INFO lag 0.0 s, firing False
+2026-12-20 21:52:43,236 INFO lag 3.4 s, firing False
+2026-12-20 21:52:53,437 INFO lag 1.5 s, firing False
+2026-12-20 21:53:03,594 INFO lag 2.6 s, firing False
+2026-12-20 21:53:13,844 INFO lag 3.6 s, firing False
+2026-12-20 21:53:24,003 INFO lag 1.7 s, firing False
+2026-12-20 21:53:34,246 INFO lag 2.7 s, firing False
+2026-12-20 21:53:44,435 INFO lag 0.0 s, firing False
+2026-12-20 21:53:54,649 INFO lag 0.0 s, firing False
+2026-12-20 21:54:04,801 INFO lag 0.0 s, firing False
+2026-12-20 21:54:15,036 INFO lag 4.3 s, firing False
+2026-12-20 21:54:25,182 INFO lag 14.5 s, firing False
+2026-12-20 21:54:35,350 INFO lag 24.6 s, firing False
+2026-12-20 21:54:45,748 INFO lag 35.0 s, firing False
+2026-12-20 21:54:55,957 INFO lag 45.3 s, firing True
+2026-12-20 21:54:56,143 WARNING sent FIRING email, lag 45.3 s
+2026-12-20 21:55:06,321 INFO lag 55.6 s, firing True
+2026-12-20 21:55:16,627 INFO lag 65.8 s, firing True
+2026-12-20 21:55:26,829 INFO lag 76.1 s, firing True
+2026-12-20 21:55:37,020 INFO lag 86.3 s, firing True
+2026-12-20 21:55:47,250 INFO lag 96.5 s, firing True
+2026-12-20 21:55:57,420 INFO lag 0.0 s, firing True
+2026-12-20 21:56:07,592 INFO lag 0.0 s, firing False
+2026-12-20 21:56:07,622 WARNING sent RESOLVED email, lag 0.0 s
+2026-12-20 21:56:17,779 INFO lag 0.0 s, firing False
+2026-12-20 21:56:27,921 INFO lag 0.0 s, firing False

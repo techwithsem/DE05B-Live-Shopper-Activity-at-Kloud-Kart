@@ -131,6 +131,8 @@ def send(subject: str, lag: float, stream: str) -> None:
 def main() -> None:
     """check every 10 seconds until stopped."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    # kafka-python logs each connection at info, about 20 lines a check; keep its warnings
+    logging.getLogger("kafka").setLevel(logging.WARNING)
     settings = load_settings()
     state = AlertState()
     while True:

@@ -127,7 +127,17 @@ docker compose exec -e STREAM_NAME=kafka_v1 -e PGDATABASE=kloudkart_kafka spark 
 ```
 
 The topic stream's stop file is
-`/opt/kloudkart/checkpoints/kafka_v1.stop`. The runbook's section 9 covers the topic.
+`/opt/kloudkart/checkpoints/kafka_v1.stop`. Each batch also records where it ended, per
+partition, in the table `topic_offsets`, in the same transaction as its rows. So if a
+checkpoint is lost, a new stream can start exactly where the old one stopped, instead of
+re-reading the whole topic. Watch a topic stream with a second freshness alert:
+
+```powershell
+docker compose exec -e STREAM_NAME=kafka_v2 -e RESUME_FROM=kafka_v1 -e PGDATABASE=kloudkart_kafka spark spark-submit --master "local[2]" /opt/kloudkart/jobs/stream_events.py
+docker compose run -d --rm --no-deps --name alert_kafka_v2 -e STREAM_NAME=kafka_v2 -e PGDATABASE=kloudkart_kafka freshness_alert
+```
+
+The runbook's section 9 covers the topic.
 
 ## Other tools
 
@@ -138,7 +148,7 @@ The topic stream's stop file is
 | `jobs/reconcile_topic.py --all` | the same checks for a topic stream, against the messages on the topic (run with `spark-submit`) |
 | `jobs/latency.py <stream> [since] [until]` | landed-to-queryable time per file: median, 95th percentile, worst |
 | `jobs/canary.py` | drops a header-only file and times it to queryable; adds no event |
-| `jobs/freshness_alert.py` | emails on-call when a landed file waits over 30 s; runs as the `freshness_alert` service (`--profile alerts`, defined in `docker-compose.override.yml`) |
+| `jobs/freshness_alert.py` | emails on-call when the feed waits over 30 s: a landed file, or for a topic stream an unread message; runs as the `freshness_alert` service (`--profile alerts`, defined in `docker-compose.override.yml`, image built from `alert/`) |
 | `jobs/rebuild_scoreboard.py` | recounts a scoreboard table from events in one transaction (drill 2) |
 | `jobs/baseline_poller.py` | the plain-Python design without Spark, for the load test (ADR 01) |
 | `jobs/drill.py <earliest s> <latest s>` | drill 1 without warning: kills the job in the middle of a batch at a random moment it keeps secret; run it detached (`docker compose exec -d spark python3 /opt/kloudkart/jobs/drill.py 120 420`) |
@@ -163,12 +173,12 @@ throwaway container from the same image (Git Bash shown; it needs `MSYS_NO_PATHC
 
 ```bash
 MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -T -e HOME=/tmp spark bash -c \
-  'pip install -q --user pytest; export PYTHONPATH=/opt/spark/python:$(ls /opt/spark/python/lib/py4j-*.zip):$PYTHONPATH;
+  'pip install -q --user pytest==9.2.0 kafka-python==3.0.11; export PYTHONPATH=/opt/spark/python:$(ls /opt/spark/python/lib/py4j-*.zip):$PYTHONPATH;
    cd /opt/kloudkart/jobs && python3 -m pytest -q -p no:cacheprovider tests'
 ```
 
-Last run (20 Dec 2026, 20:41 UTC): 155 passed in the container, with statement coverage of
-97% of the application code; 80 passed on the host, where 80 more skip because they need
+Last run (20 Dec 2026, 22:02 UTC): 180 passed in the container, with statement coverage of
+97% of the application code; 96 passed on the host, where 89 more skip because they need
 Spark or the database. Every test starts pointed at a schema that does not exist, until its
 own scratch schema takes over, so no test can write into the live tables.
 
@@ -191,7 +201,7 @@ jobs/                     mounted into the Spark container as /opt/kloudkart/job
 ├── baseline_poller.py    the simpler design, without Spark
 ├── explore_feed.py       raw feed profile
 ├── three_sinks.py        the three-sink comparison behind ADR 02
-├── kloudkart/            shared code: settings, feed shape, cleaning, scoreboard rule, database, batch writer, topic reader
+├── kloudkart/            shared code: settings, feed shape, cleaning, scoreboard rule, database, batch writer, topic reader, topic positions and lag
 ├── sql/                  tables, the cart-to-purchase view, Nana's queries
 └── tests/
 tools/
@@ -201,6 +211,7 @@ docs/                     findings, decisions (ADRs), runbook, reports, memo
 └── evidence/             raw outputs of every run quoted (index in its README)
 docker-compose.yml        the course's file, with two paths pointed at the resources folder
 docker-compose.override.yml  additions: the freshness alert as a service
+alert/                    the alert's image: the Spark image plus kafka-python, pinned by hash
 .github/workflows/        the checks and container tests on every push
 LICENSE                   MIT
 ```
@@ -213,9 +224,5 @@ rest from the environment. No connection string is built or printed.
 
 ## Not done
 
-- **On the topic, the freshness alert and offsets in the database were not built.** The
-  alert would have to measure consumer lag instead of waiting files, and recording each
-  partition's last offset in the batch transaction would let a new checkpoint start exactly
-  where the old one stopped (ADR 06). Neither is needed while the folder stays.
 - **The row-by-row writer was not built or timed.** ADR 02 rejects it on round trips
   per batch; that figure is arithmetic, not a measurement.

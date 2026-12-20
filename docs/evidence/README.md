@@ -32,6 +32,7 @@ broker, pinned to 1 CPU and 1.5 GB.
 | `three_sinks.log` | ADR 02, the three-sink table |
 | `fresh_clone/` | `fresh_clone_run.md` |
 | `freshness_alert_service.log` | the alert as a service: restart policy, and Docker starting it again after a crash (runbook, section 4) |
+| `kafka_resume/` | ADR 06 and the runbook, section 9: the position kept in the database, `kafka_v2` resuming where `kafka_v1` stopped, and the freshness alert on a topic stream. `notes.log` is the timeline (with the laptop's sleep); `gen_feed_*.log` the three one-minute feeds; `snapshot_*.log` the topic's ends against the recorded positions and per-stream totals; `job_log_excerpts.log` the start, resume and batch lines; `alert_kafka_v2.log` and `emails.log` the alert; `reconcile_topic_all.log` the reconciliation |
 | `kafka/` | the queue stretch, ADR 06: the live feed onto the topic (`gen_kafka_live.log`), three kills and restarts (`kafka_v1_notes.log`, `stream_kafka_v1_excerpt.log`), latency, the re-upload sent twice (`gen_kafka_replay*.log`, `kafka_reupload_notes.log`), the reconciliations, and the final-code check (`gen_kafka_final_check.log`, `reconcile_kafka_final_code.log`) |
 
 **One edit after recording:** in the generator logs, the `landing :` line showed the local

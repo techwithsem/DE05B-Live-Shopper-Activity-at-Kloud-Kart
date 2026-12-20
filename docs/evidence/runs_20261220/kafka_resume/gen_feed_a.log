@@ -1,0 +1,28 @@
+cohort   : cohort_1
+topic    : shopper-events on localhost:19092
+duration : 1 min, a batch every 3s
+Ctrl-C to stop.
+
+  events_002172_20261220T213129.csv  (106 rows)
+  events_002173_20261220T213132.csv  (95 rows)
+  events_002174_20261220T213135.csv  (62 rows)
+  events_002175_20261220T213138.csv  (81 rows)
+  events_002176_20261220T213141.csv  (70 rows)
+  events_002177_20261220T213144.csv  (87 rows)
+  events_002178_20261220T213147.csv  (53 rows)
+  events_002179_20261220T213150.csv  (83 rows)
+  events_002180_20261220T213153.csv  (112 rows)
+  events_002181_20261220T213156.csv  (102 rows)
+  events_002182_20261220T213159.csv  (40 rows)
+  events_002183_20261220T213202.csv  (46 rows)
+  events_002184_20261220T213205.csv  (47 rows)
+  events_002185_20261220T213208.csv  (96 rows)
+  events_002186_20261220T213211.csv  (112 rows)
+  events_002187_20261220T213215.csv  (104 rows)
+  events_002188_20261220T213218.csv  (118 rows)
+  events_002189_20261220T213221.csv  (66 rows)
+  events_002190_20261220T213224.csv  (40 rows)
+  events_002191_20261220T213227.csv  (102 rows)
+
+20 file(s), 1622 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.

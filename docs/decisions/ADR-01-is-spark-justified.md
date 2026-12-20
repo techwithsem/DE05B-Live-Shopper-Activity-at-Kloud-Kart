@@ -83,12 +83,12 @@ to add up instead of being inserted once.
 | Part | On a queue (built and run, ADR 06) |
 |---|---|
 | Cleaning rules (`kloudkart/clean.py`), business key, scoreboard rule, SQL tables, rebuild | **Unchanged.** They take rows and a batch id, and do not care where the rows came from. |
-| Batch writer (`kloudkart/sink.py`) | **One clause changed**: a file name met again adds to its `processed_files` row. |
+| Batch writer (`kloudkart/sink.py`) | **One clause changed, one statement added**: a file name met again adds to its `processed_files` row, and a topic batch records where it ended in `topic_offsets`. |
 | The reader in `stream_events.py` | **Changes**: Spark's Kafka source (`kloudkart/topic.py`) instead of the text file source. The `batch_file` header gives the file name, and the message timestamp the landing time. |
 | Archiving landed files | **Goes away.** The broker keeps messages for its retention period (7 days) instead. |
 | Reconciliation | **New entry point**, `reconcile_topic.py`: messages per `batch_file` on the topic instead of lines on disk. The database side and every check are shared. |
-| Freshness alert | **Would change** to measure consumer lag. Not built. |
-| Where the job's position is kept | Spark's checkpoint, per partition. No consumer group exists on the broker after the run. A lost checkpoint is recovered as in drill 2 (ADR 04, part 2), as long as the broker still holds the messages. |
+| Freshness alert | **Changed, built and run**: for a topic stream it measures how long ago the oldest unread message was sent, from the position the job keeps in the database. It fired and cleared on a live feed (ADR 06). |
+| Where the job's position is kept | Spark's checkpoint, per partition, and a copy in `topic_offsets` written in each batch's transaction. No consumer group exists on the broker. A lost checkpoint is recovered as in drill 2 (ADR 04, part 2), with `RESUME_FROM`, so the new stream starts exactly where the old one stopped. |
 | The plain-Python poller | Would need its own offset tracking, written by hand. This is the main reason Spark gains ground on a queue (flip point above). |
 
 ## Decision

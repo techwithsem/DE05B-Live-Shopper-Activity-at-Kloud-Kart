@@ -1,9 +1,12 @@
 # ADR 06: Swapping the landing folder for a queue (the stretch)
 
-- **Proof run:** 20 Dec 2026, 18:35 to 18:45 UTC, and a check of the final code at 19:01. Spark container pinned to 2 CPUs and 4 GB
-  (1.15 GiB used in a sample taken after the run); one Redpanda v26.2.3 broker speaking the Kafka API (1 CPU,
-  1.5 GB, from the course's compose file, `--profile kafka`). Raw records:
-  `docs/evidence/runs_20261220/kafka/`.
+- **Proof runs:** 20 Dec 2026, on the Spark container pinned to 2 CPUs and 4 GB, with one
+  Redpanda v26.2.3 broker speaking the Kafka API (1 CPU, 1.5 GB, from the course's compose
+  file, `--profile kafka`):
+  - 18:35 to 18:45 UTC, the swap itself, and a check of the final code at 19:01 (1.15 GiB
+    used in a sample taken after the run). Raw records: `docs/evidence/runs_20261220/kafka/`.
+  - 21:31 to 21:57 UTC, the position kept in the database, a resumed stream and the topic
+    alert. Raw records: `docs/evidence/runs_20261220/kafka_resume/`.
 
 ## Context
 
@@ -29,7 +32,8 @@ Only the reader changes:
 | One file record per batch | inserted once | adds up: one feed batch can arrive in two micro-batches, and a re-upload re-sends its name | **yes**, one SQL clause (ADR 02, step 7) |
 | Archiving processed files | `cleanSource=archive` | not needed: the broker keeps messages | gone |
 | Reconciliation | lines on disk against `processed_files` | messages on the topic against `processed_files` (`reconcile_topic.py`), with the same checks | **yes**, a new 60-line entry point |
-| Freshness alert | oldest waiting file | would need the consumer lag instead | **not built** |
+| Position kept in the database | not needed: a file's name is its place in the feed | each batch's end, per partition, in `topic_offsets`, in the batch's own transaction | **yes**, one table and one statement (`sink.py`, `checkpoint.py`) |
+| Freshness alert | how long ago the oldest waiting file landed | how long ago the oldest unread message was sent (`topic_lag.py`) | **yes**: the same alert, rules and runbook; its image adds one package (`alert/Dockerfile`) |
 
 The stream name alone decides the source, so a stream and its source can never disagree,
 and each stream is reconciled against its own source. The proof ran in its own database, `kloudkart_kafka`,
@@ -44,11 +48,33 @@ list` showed **no consumer group** after the run. That is the same place as the 
 position, so the same rules hold: never delete a checkpoint, and the start-up guard still
 refuses a checkpoint that is behind the database. If a checkpoint is lost, the broker cannot
 say where the job was. The recovery is drill 2's: start a new stream name. With
-`startingOffsets=earliest` it re-reads everything the broker still keeps, and the business key
-turns all of it into duplicates. That is safe but slow: a full week at today's 26.2 events
-per second is about 15.8 million messages to re-read (arithmetic, not measured). Recording
-each partition's last offset in `processed_batches`, in the same transaction, would let a new
-checkpoint start exactly where the old one stopped. **Not built.**
+`startingOffsets=earliest` it would re-read everything the broker still keeps, and the
+business key would turn all of it into duplicates. That is safe but slow: a full week at
+today's 26.2 events per second is about 15.8 million messages to re-read (arithmetic, not
+measured).
+
+**So each batch also keeps its position in the database.** Before Spark runs batch N, it
+writes the batch's end, per partition, into `offsets/N` in the checkpoint. The batch writer
+reads that file and records the same numbers in `topic_offsets`, in the same transaction as
+the batch's rows. The position in the database is therefore never ahead of the tables, nor
+behind them. A replayed batch reads the same file, and the batch claim skips it before
+anything moves. A new stream started with `RESUME_FROM=kafka_v1` begins exactly at the old
+stream's position (runbook, section 9) and records that start at once, as batch -1.
+`reconcile_topic.py --all` counts the old and new streams together. A feed batch split
+between them adds up, and a batch read twice would show as double.
+
+This is a second copy, but not a second source of truth. Spark reads only its checkpoint
+while it has one, and the database copy is used only to start a new checkpoint. The
+alternative, committing offsets to a consumer group on the broker, would be a copy written
+outside the batch's transaction, so it could disagree with the tables.
+
+**The freshness alert works on the topic too.** For a topic stream it measures how long ago
+the oldest message the stream has not read was sent. It takes the stream's position from
+`topic_offsets` and asks the broker for that message. This is consumer lag measured in
+seconds, the alert's unit, not in messages. It uses `kafka-python`, a small client with no
+other dependencies, pinned by hash in the alert's own image (`alert/Dockerfile`, built on
+the lab's Spark image). It joins no consumer group and commits nothing, so it can never move
+anyone's position. The thresholds and the runbook steps are ADR 05's, unchanged.
 
 ### Partitions: ordering and scale
 
@@ -82,7 +108,12 @@ a copy to cheap storage).
 | Re-upload onto the topic: the same 20 files (1,597 lines) sent twice | First send: +1,563 events. **Second send: 0 written**, 1,578 duplicates, 19 quarantined again; events (9,203) and all four scoreboard totals (7,764 / 1,170 / 269 / 368) **unchanged** |
 | Reconciliation after the re-upload | **balanced**: 10,999 messages = 9,203 written + 1,650 duplicates + 146 quarantined |
 | The final code, after the run | The run above used a separate `SOURCE=kafka` switch; it was then replaced by the stream name alone (`STREAM_NAME=kafka_v1`). The final code resumed the same checkpoint at 19:01, read one more minute of feed (1,622 messages) and reconciled **balanced**: 12,621 messages = 10,794 written + 1,656 duplicates + 171 quarantined (`reconcile_kafka_final_code.log`). |
-| Tests | `test_topic.py` (message to line, missing header, empty message, both readers give the same columns), `test_reconcile_streams.py`, `test_sink.py` (a batch split in two is recorded once) |
+| Position kept in the database, 21:31 to 21:33 | `kafka_v1` read one more minute of feed (20 batches, 1,622 messages) and recorded its position with each micro-batch. After batch 57 it was 4,907 / 4,727 / 4,609, equal to the topic's end in every partition (`snapshot_1_kafka_v1_caught_up.log`). |
+| A new stream resuming, 21:33 to 21:56 | `kafka_v2` started on an empty checkpoint with `RESUME_FROM=kafka_v1`. It began at exactly that position and recorded it at once as batch -1 (`snapshot_2_kafka_v2_resumed.log`). It then read only the two later feeds: 3,244 messages, 1,622 + 1,622. The two streams together read 17,487 messages, the topic's total, each exactly once (`snapshot_3_kafka_v2_caught_up.log`). |
+| Freshness alert on the topic | While `kafka_v2` ran through a feed, the lag stayed between 0.0 and 3.6 s. With `kafka_v2` stopped, the next feed waited unread and the lag grew by about 10 s per check. `[FIRING] live shopper data is 45 s behind (kafka_v2)` came at 21:54:56, on the second check over 30 s. After the restart one batch of 1,622 lines caught up, and `[RESOLVED]` came at 21:56:07 (`emails.log`, `alert_kafka_v2.log`). Afterwards the broker still had no consumer group. |
+| Reconciliation of both streams | **balanced**: 199 feed batches on the topic, 17,487 lines = 15,566 written + 1,674 duplicates + 247 quarantined (`reconcile_topic_all.log`) |
+| Interruption | The laptop slept on a critical battery from 21:33:16 to about 21:50, between `kafka_v2`'s start command and Spark's first line. The stream started normally on waking; the run is otherwise unaffected (`notes.log`). |
+| Tests | `test_topic.py` (message to line, missing header, empty message, both readers give the same columns, a topic batch records its end, a resumed stream starts at the old position), `test_positions.py` (spark's plan, positions moving with batches and never back, resume, a mistyped `RESUME_FROM`), `test_topic_lag.py` (the lag against a stand-in broker), `test_reconcile_streams.py` (a batch split over two streams adds up), `test_sink.py` (a batch split in two is recorded once) |
 
 ## Alternatives considered
 
@@ -90,7 +121,8 @@ a copy to cheap storage).
 |---|---|
 | Swap now | Nothing is broken that a queue fixes. The folder job holds the target at up to 176 events per second (`docs/load_test.md`), about 7 times today's average. A swap adds a broker to run, monitor and back up, plus a new freshness alert and an evidence archive. |
 | Never build it | Then the cost of a swap would be a guess. Building it showed the guarantees carry over, and found the two real costs: one SQL change (split batches) and no consumer group. |
-| Also commit offsets to a consumer group | Two sources of truth that can disagree. The checkpoint plus the database's batch claim already give exactly-once results. Offsets in the database (above) would be the better second copy. |
+| Also commit offsets to a consumer group | Two sources of truth that can disagree. The checkpoint plus the database's batch claim already give exactly-once results. The offsets in the database (above) are the second copy, and they are written in the batch's own transaction. |
+| Measure the topic alert's lag in messages, as most consumer-lag tools do | Nana's target is in seconds. 500 waiting messages are fine at a flash sale's rate and late at night's. The age of the oldest unread message is the same measure as the folder's. |
 | A managed Kafka service instead of running Redpanda | Fewer servers to look after, but a monthly bill and a network hop for a feed of 26 events per second. Worth pricing only if the swap is made. |
 
 ## Consequences

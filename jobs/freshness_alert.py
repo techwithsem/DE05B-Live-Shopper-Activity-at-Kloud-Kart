@@ -1,0 +1,112 @@
+"""email a person when the feed stops being fresh, and again when it recovers.
+
+freshness lag = now minus the landing time of the oldest file that has landed but is not
+yet in the tables. when nothing is waiting the lag is 0, so a quiet feed never raises a
+false alarm. the alert fires after 2 checks in a row over 30 seconds, reminds at most every
+15 minutes while it lasts, and clears after 2 checks in a row back under. the reasons for
+these numbers are in docs/decisions/0006-freshness-alert.md.
+
+run it in its own container, so it never uses spark's 2 cpus:
+    docker compose --profile alerts up -d
+    docker compose run --rm --no-deps spark python3 /opt/kloudkart/jobs/freshness_alert.py
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import smtplib
+import time
+from dataclasses import dataclass, replace
+from email.message import EmailMessage
+from typing import TYPE_CHECKING
+
+from kloudkart.db import connect
+from kloudkart.schema import FILE_PATTERNS
+from kloudkart.settings import load_settings
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+LOG = logging.getLogger("freshness_alert")
+
+THRESHOLD_SECONDS = 30
+CHECK_EVERY_SECONDS = 10
+CHECKS_TO_CHANGE = 2
+REMIND_EVERY_SECONDS = 15 * 60
+
+PROCESSED_FILES = """
+SELECT file_name FROM processed_files WHERE stream_name = %(stream)s
+"""
+
+
+@dataclass(frozen=True)
+class AlertState:
+    """what the checker remembers between checks."""
+
+    firing: bool = False
+    in_a_row: int = 0
+    last_sent: float = 0.0
+
+
+def step(state: AlertState, lag: float, now: float) -> tuple[AlertState, str | None]:
+    """decide the next state and which email, if any, to send now."""
+    over = lag > THRESHOLD_SECONDS
+    # count checks in a row that disagree with the current state; agreeing resets the count
+    in_a_row = state.in_a_row + 1 if over != state.firing else 0
+    if in_a_row >= CHECKS_TO_CHANGE:
+        subject = "FIRING" if over else "RESOLVED"
+        return AlertState(firing=over, in_a_row=0, last_sent=now), subject
+    if state.firing and over and now - state.last_sent >= REMIND_EVERY_SECONDS:
+        return replace(state, in_a_row=0, last_sent=now), "STILL FIRING"
+    return replace(state, in_a_row=in_a_row), None
+
+
+def waiting_files(landing_dir: Path, done: set[str]) -> list[float]:
+    """landing times of files in the folder that are not in the tables yet."""
+    paths = [path for pattern in FILE_PATTERNS for path in landing_dir.glob(pattern)]
+    return [path.stat().st_mtime for path in paths if path.name not in done]
+
+
+def measure_lag(landing_dir: Path, stream: str) -> float:
+    """seconds since the oldest waiting file landed, or 0 when nothing is waiting."""
+    with connect() as conn:
+        done = {str(name) for (name,) in conn.execute(PROCESSED_FILES, {"stream": stream})}
+    landed = waiting_files(landing_dir, done)
+    return max(0.0, time.time() - min(landed)) if landed else 0.0
+
+
+def send(subject: str, lag: float, stream: str) -> None:
+    """send one email to the on-call address through the mail server named in the environment."""
+    message = EmailMessage()
+    message["From"] = "kloudkart-pipeline@kloudkart.example"
+    message["To"] = os.environ.get("ALERT_TO", "data-oncall@kloudkart.example")
+    message["Subject"] = f"[{subject}] live shopper data is {lag:.0f} s behind ({stream})"
+    message.set_content(
+        f"The oldest file waiting to be loaded landed {lag:.0f} seconds ago.\n"
+        f"The target is {THRESHOLD_SECONDS} seconds.\n"
+        "First step: follow 'The freshness alert fired' in docs/runbook.md.\n"
+    )
+    host = os.environ.get("SMTP_HOST", "mailpit")
+    port = int(os.environ.get("SMTP_PORT", "1025"))
+    with smtplib.SMTP(host, port, timeout=10) as server:
+        server.send_message(message)
+
+
+def main() -> None:
+    """check every 10 seconds until stopped."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    settings = load_settings()
+    state = AlertState()
+    while True:
+        lag = measure_lag(settings.landing_dir, settings.stream_name)
+        state, subject = step(state, lag, time.time())
+        LOG.info("lag %.1f s, firing %s", lag, state.firing)
+        if subject:
+            send(subject, lag, settings.stream_name)
+            LOG.warning("sent %s email, lag %.1f s", subject, lag)
+        time.sleep(CHECK_EVERY_SECONDS)
+
+
+if __name__ == "__main__":
+    main()

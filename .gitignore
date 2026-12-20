@@ -1,0 +1,7 @@
+.env
+.env.local
+.venv/
+landing/
+checkpoints/
+__pycache__/
+*.pyc

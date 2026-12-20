@@ -1,0 +1,219 @@
+"""write one micro-batch to postgresql, so that applying it twice changes nothing.
+
+two protections work together (reading chapter 17.1):
+- the batch claim stops a batch that spark replays after a crash from being applied twice;
+- the event_id key stops the same events arriving in new files (a re-upload) from being
+  added twice, and the scoreboard only ever moves by the events that were really new.
+everything below happens in one transaction: either all of a batch lands, or none of it.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+from psycopg import sql
+
+from kloudkart.db import connect
+
+if TYPE_CHECKING:
+    from psycopg import Cursor
+    from psycopg.rows import TupleRow
+
+LOG = logging.getLogger(__name__)
+
+# the columns spark hands over, in this order, with their types in the stage table
+STAGE_COLUMNS = (
+    ("file_name", "text NOT NULL"),
+    ("landed_at", "timestamptz NOT NULL"),
+    ("raw_line", "text NOT NULL"),
+    ("is_header", "boolean NOT NULL"),
+    ("reason", "text"),
+    ("event_id", "text"),
+    ("event_time", "timestamptz"),
+    ("event_minute", "timestamptz"),
+    ("event_type", "text"),
+    ("category", "text"),
+    ("session_id", "text"),
+    ("customer_id", "text"),
+    ("product_id", "integer"),
+    ("quantity", "integer"),
+    ("unit_price", "numeric(12, 2)"),
+    ("device", "text"),
+    ("city", "text"),
+    ("ab_variant", "text"),
+    ("is_late", "boolean"),
+    ("row_hash", "text"),
+)
+STAGE_COLUMN_NAMES = tuple(name for name, _ in STAGE_COLUMNS)
+
+Row = Sequence[str | None]
+
+CLAIM_BATCH = """
+INSERT INTO processed_batches (stream_name, batch_id, line_count)
+VALUES (%(stream)s, %(batch)s, %(lines)s)
+ON CONFLICT (stream_name, batch_id) DO NOTHING
+RETURNING batch_id
+"""
+
+# each row of the stage table ends with one outcome: header, written, duplicate or quarantined
+MARK_REJECTED = """
+UPDATE stage
+SET outcome = CASE WHEN is_header THEN 'header' ELSE 'quarantined' END
+WHERE is_header OR reason IS NOT NULL
+"""
+
+# within the batch, the earliest copy of each event_id goes forward; later copies wait
+MARK_REPEATS = """
+UPDATE stage SET outcome = 'repeat'
+WHERE outcome IS NULL
+  AND stage_id NOT IN (
+      SELECT DISTINCT ON (event_id) stage_id
+      FROM stage
+      WHERE outcome IS NULL
+      ORDER BY event_id, landed_at, file_name, stage_id
+  )
+"""
+
+# the key decides: only events postgresql has never seen come back from returning
+INSERT_EVENTS = """
+WITH new_events AS (
+    INSERT INTO events (
+        event_id, event_time, event_type, category, session_id, customer_id, product_id,
+        quantity, unit_price, device, city, ab_variant, is_late, row_hash, source_file,
+        landed_at, stream_name, batch_id
+    )
+    SELECT
+        event_id, event_time, event_type, category, session_id, customer_id, product_id,
+        quantity, unit_price, device, city, ab_variant, is_late, row_hash, file_name,
+        landed_at, %(stream)s, %(batch)s
+    FROM stage
+    WHERE outcome IS NULL
+    ON CONFLICT (event_id) DO NOTHING
+    RETURNING event_id
+)
+UPDATE stage SET outcome = 'written'
+FROM new_events
+WHERE stage.event_id = new_events.event_id AND stage.outcome IS NULL
+"""
+
+# a known event_id with the same content is a duplicate; with different content, the first
+# copy stays and the later one is quarantined, because "same id" does not mean "same event"
+MARK_DUPLICATES = """
+UPDATE stage
+SET
+    outcome = CASE WHEN stage.row_hash = events.row_hash THEN 'duplicate' ELSE 'quarantined' END,
+    reason = CASE WHEN stage.row_hash = events.row_hash THEN NULL ELSE 'reused_event_id' END
+FROM events
+WHERE stage.event_id = events.event_id AND (stage.outcome IS NULL OR stage.outcome = 'repeat')
+"""
+
+COUNT_UNSORTED = """
+SELECT count(*) FROM stage WHERE outcome IS NULL OR outcome = 'repeat'
+"""
+
+# move the scoreboard by the new events only, never by everything that arrived
+ADD_TO_SCOREBOARD = """
+INSERT INTO scoreboard AS sb (
+    event_minute, category, view_count, cart_add_count, purchase_count
+)
+SELECT
+    event_minute,
+    category,
+    count(*) FILTER (WHERE event_type = 'view'),
+    count(*) FILTER (WHERE event_type = 'add_to_cart'),
+    count(*) FILTER (WHERE event_type = 'purchase')
+FROM stage
+WHERE outcome = 'written'
+GROUP BY event_minute, category
+ON CONFLICT (event_minute, category) DO UPDATE SET
+    view_count = sb.view_count + excluded.view_count,
+    cart_add_count = sb.cart_add_count + excluded.cart_add_count,
+    purchase_count = sb.purchase_count + excluded.purchase_count,
+    updated_at = now()
+"""
+
+KEEP_QUARANTINE = """
+INSERT INTO quarantine (reason, raw_line, source_file, landed_at, event_id, stream_name, batch_id)
+SELECT reason, raw_line, file_name, landed_at, event_id, %(stream)s, %(batch)s
+FROM stage
+WHERE outcome = 'quarantined'
+"""
+
+# clock_timestamp() is read just before the commit, when the rows become queryable
+RECORD_FILES = """
+INSERT INTO processed_files (
+    stream_name, file_name, batch_id, landed_at, committed_at,
+    line_count, header_count, written_count, duplicate_count, quarantined_count
+)
+SELECT
+    %(stream)s,
+    file_name,
+    %(batch)s,
+    min(landed_at),
+    clock_timestamp(),
+    count(*),
+    count(*) FILTER (WHERE outcome = 'header'),
+    count(*) FILTER (WHERE outcome = 'written'),
+    count(*) FILTER (WHERE outcome = 'duplicate'),
+    count(*) FILTER (WHERE outcome = 'quarantined')
+FROM stage
+GROUP BY file_name
+"""
+
+COUNT_OUTCOMES = """
+SELECT outcome, count(*) FROM stage GROUP BY outcome ORDER BY outcome
+"""
+
+
+def _column_list() -> sql.Composed:
+    """the stage column names, safely quoted, for create table and copy."""
+    return sql.SQL(", ").join(sql.Identifier(name) for name in STAGE_COLUMN_NAMES)
+
+
+def _load_stage(cur: Cursor[TupleRow], rows: Sequence[Row]) -> None:
+    """copy the batch into a temporary table that disappears at commit."""
+    columns = sql.SQL(", ").join(
+        sql.SQL("{} {}").format(sql.Identifier(name), sql.SQL(kind)) for name, kind in STAGE_COLUMNS
+    )
+    cur.execute(sql.SQL("CREATE TEMP TABLE stage ({}) ON COMMIT DROP").format(columns))
+    with cur.copy(sql.SQL("COPY stage ({}) FROM STDIN").format(_column_list())) as copy:
+        for row in rows:
+            copy.write_row(row)
+    # numbered after the copy, so stage_id follows the order spark handed the rows over
+    cur.execute(
+        "ALTER TABLE stage ADD COLUMN stage_id bigint GENERATED ALWAYS AS IDENTITY, "
+        "ADD COLUMN outcome text"
+    )
+
+
+def _sort_rows(cur: Cursor[TupleRow], params: dict[str, object]) -> None:
+    """give every staged row exactly one outcome, writing the new events on the way."""
+    cur.execute(MARK_REJECTED)
+    cur.execute(MARK_REPEATS)
+    cur.execute(INSERT_EVENTS, params)
+    cur.execute(MARK_DUPLICATES)
+    unsorted = cur.execute(COUNT_UNSORTED).fetchone()
+    if unsorted is None or unsorted[0] != 0:
+        # stop loudly: the transaction rolls back and spark retries the batch on restart
+        msg = f"batch {params['batch']}: some rows have no outcome ({unsorted})"
+        raise RuntimeError(msg)
+
+
+def write_batch(rows: Sequence[Row], batch_id: int, stream_name: str) -> None:
+    """apply one micro-batch in a single transaction, or skip it if it was applied before."""
+    if not rows:
+        return
+    params: dict[str, object] = {"stream": stream_name, "batch": batch_id, "lines": len(rows)}
+    with connect() as conn, conn.cursor() as cur:
+        if cur.execute(CLAIM_BATCH, params).fetchone() is None:
+            LOG.info("%s batch %s was applied before, so it is skipped", stream_name, batch_id)
+            return
+        _load_stage(cur, rows)
+        _sort_rows(cur, params)
+        cur.execute(ADD_TO_SCOREBOARD)
+        cur.execute(KEEP_QUARANTINE, params)
+        cur.execute(RECORD_FILES, params)
+        outcomes = {str(kind): count for kind, count in cur.execute(COUNT_OUTCOMES)}
+    LOG.info("%s batch %s: %s lines, %s", stream_name, batch_id, len(rows), outcomes)

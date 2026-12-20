@@ -1,0 +1,13 @@
+killed 2026-12-20T06:57:15.504Z
+26/12/20 06:57:13 INFO MicroBatchExecution: Committed offsets for batch 138. Met
+2026-12-20 06:48:54,734 INFO events_v1 batch 136: 83 lines, {'header': 1, 'written': 82}
+2026-12-20 06:57:00,354 INFO events_v1 batch 137: 1094 lines, {'duplicate': 5, 'header': 14, 'quarantined': 15, 'written': 1060}
+ batch_id | line_count |          started_at           
+----------+------------+-------------------------------
+      137 |       1094 | 2026-12-20 06:56:58.951712+00
+      136 |         83 | 2026-12-20 06:48:54.691822+00
+      135 |        152 | 2026-12-20 06:48:47.291817+00
+(3 rows)
+
+restart after kill 2026-12-20T06:57:32.892Z
+canary_20261220T070051342215.csv: queryable after 10.6 s

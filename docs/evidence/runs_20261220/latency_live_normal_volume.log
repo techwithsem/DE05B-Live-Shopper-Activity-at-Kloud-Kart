@@ -1,0 +1,3 @@
+stream events_v1, 200 files, window 2026-12-20T07:03:08Z to 2026-12-20T07:13:12Z
+landed to queryable: median 3.3 s, p95 5.5 s, worst 8.1 s
+files over 30 s: 0. the 30 s target held.

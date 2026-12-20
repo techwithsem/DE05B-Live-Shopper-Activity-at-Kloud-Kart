@@ -1,0 +1,61 @@
+=== 2026-12-20T07:19:58Z waiting files: 4, free C: 1106 MB
+step events_v1_rate26: 2026-12-20T07:19:58Z to 2026-12-20T07:23:00Z, container de05b-spark-1
+achieved 26 events/s against a target of 26
+stream events_v1, 60 files, window 2026-12-20T07:19:58Z to 2026-12-20T07:23:00Z
+landed to queryable: median 3.3 s, p95 6.0 s, worst 6.5 s
+files over 30 s: 0. the 30 s target held.
+cpu mean 0.35, peak 1.57 of 2 cpus; memory peak 1340 MiB of 4096 MiB (32 samples)
+=== 2026-12-20T07:23:32Z waiting files: 5, free C: 1104 MB
+step events_v1_rate59_flash: 2026-12-20T07:23:33Z to 2026-12-20T07:26:36Z, container de05b-spark-1
+achieved 59 events/s against a target of 59
+stream events_v1, 56 files, window 2026-12-20T07:23:33Z to 2026-12-20T07:26:36Z
+landed to queryable: median 3.6 s, p95 5.7 s, worst 6.3 s
+files over 30 s: 0. the 30 s target held.
+cpu mean 0.23, peak 1.44 of 2 cpus; memory peak 1385 MiB of 4096 MiB (32 samples)
+=== 2026-12-20T07:27:07Z waiting files: 4, free C: 1102 MB
+=== resumed after the commit; step 79 was cut short at 07:26:36 and is run again
+=== 2026-12-20T07:30:21Z waiting files: 5, free C: 1101 MB
+step events_v1_rate79: 2026-12-20T07:30:21Z to 2026-12-20T07:33:22Z, container de05b-spark-1
+achieved 79 events/s against a target of 79
+stream events_v1, 183 files, window 2026-12-20T07:30:21Z to 2026-12-20T07:33:22Z
+landed to queryable: median 4.2 s, p95 6.9 s, worst 8.8 s
+files over 30 s: 0. the 30 s target held.
+cpu mean 0.22, peak 1.11 of 2 cpus; memory peak 1399 MiB of 4096 MiB (32 samples)
+=== 2026-12-20T07:33:54Z waiting files: 5, free C: 1100 MB
+step events_v1_rate176_flash: 2026-12-20T07:33:55Z to 2026-12-20T07:36:55Z, container de05b-spark-1
+achieved 176 events/s against a target of 176
+stream events_v1, 180 files, window 2026-12-20T07:33:55Z to 2026-12-20T07:36:55Z
+landed to queryable: median 3.4 s, p95 5.6 s, worst 6.7 s
+files over 30 s: 0. the 30 s target held.
+cpu mean 0.20, peak 0.95 of 2 cpus; memory peak 1396 MiB of 4096 MiB (32 samples)
+=== 2026-12-20T07:37:26Z waiting files: 8, free C: 1097 MB
+step events_v1_rate400: 2026-12-20T07:37:27Z to 2026-12-20T07:40:28Z, container de05b-spark-1
+achieved 400 events/s against a target of 400
+stream events_v1, 241 files, window 2026-12-20T07:37:27Z to 2026-12-20T07:40:28Z
+landed to queryable: median 6.5 s, p95 9.4 s, worst 10.4 s
+files over 30 s: 0. the 30 s target held.
+cpu mean 0.26, peak 1.73 of 2 cpus; memory peak 1402 MiB of 4096 MiB (32 samples)
+=== 2026-12-20T07:40:59Z waiting files: 662, free C: 1089 MB
+=== rerun of 400 and 800 after the batch 456 fix (the 400 step above was cut by the crash at 07:38:20)
+=== 2026-12-20T07:51:04Z waiting files: 4, free C: 1081 MB
+step events_v1_rate400: 2026-12-20T07:51:05Z to 2026-12-20T07:54:06Z, container de05b-spark-1
+achieved 400 events/s against a target of 400
+stream events_v1, 900 files, window 2026-12-20T07:51:05Z to 2026-12-20T07:54:06Z
+landed to queryable: median 16.5 s, p95 26.2 s, worst 32.5 s
+files over 30 s: 13. the 30 s target did NOT hold.
+cpu mean 0.72, peak 2.21 of 2 cpus; memory peak 1135 MiB of 4096 MiB (31 samples)
+=== 2026-12-20T07:54:37Z waiting files: 37, free C: 1069 MB
+step events_v1_rate800: 2026-12-20T07:54:38Z to 2026-12-20T07:57:39Z, container de05b-spark-1
+achieved 800 events/s against a target of 800
+stream events_v1, 1609 files, window 2026-12-20T07:54:38Z to 2026-12-20T07:57:39Z
+landed to queryable: median 33.7 s, p95 52.9 s, worst 57.0 s
+files over 30 s: 955. the 30 s target did NOT hold.
+cpu mean 1.05, peak 2.02 of 2 cpus; memory peak 1154 MiB of 4096 MiB (31 samples)
+=== done 2026-12-20T07:58:11Z
+=== 800 again with MAX_FILES_PER_TRIGGER=200 2026-12-20T07:59:41Z, waiting files: 25
+step events_v1_rate800: 2026-12-20T07:59:41Z to 2026-12-20T08:02:42Z, container de05b-spark-1
+achieved 800 events/s against a target of 800
+stream events_v1, 1498 files, window 2026-12-20T07:59:41Z to 2026-12-20T08:02:42Z
+landed to queryable: median 57.1 s, p95 74.3 s, worst 78.7 s
+files over 30 s: 1432. the 30 s target did NOT hold.
+cpu mean 1.36, peak 2.06 of 2 cpus; memory peak 1393 MiB of 4096 MiB (31 samples)

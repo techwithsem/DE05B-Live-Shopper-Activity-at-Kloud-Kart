@@ -1,0 +1,11 @@
+stream events_v1, poller_v1: 14180 files on disk
+lines read            1246213
+  header lines        13960
+  events written      1157963
+  duplicates skipped  57066
+  quarantined         17224
+    bad_quantity        6384
+    resent_copy         4391
+    bad_event_time      3526
+    cut_short           2923
+balanced

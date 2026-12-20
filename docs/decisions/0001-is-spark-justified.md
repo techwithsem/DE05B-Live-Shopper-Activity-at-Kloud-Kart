@@ -1,10 +1,9 @@
 # ADR 0001: Is Spark justified at this volume?
 
-- **Status:** draft, written before any measurement (20 Dec 2026). Each `___` is a number
-  still to measure, so the blanks are the measurement plan.
+- **Status:** decided 20 Dec 2026, from the load test (`docs/load_test.md`).
 - **Decision owner:** the data engineer on the Kloud Kart live feed.
 
-## My guess before measuring (20 Dec 2026)
+## My guess before measuring (written first, kept as it was)
 
 Today's feed looks small: one file of 40 to 120 rows every 3 seconds. A plain Python
 program that checks the folder every few seconds and writes with PostgreSQL's `COPY` should
@@ -13,52 +12,90 @@ here, I expect it to be for safe restarts and a later switch to a queue, not for
 
 ## Context
 
-- **Today's volume (measured):** the normal feed delivered **26.2 events per second**
-  (31,485 rows in 20 minutes, from the generator's own count in
-  `docs/evidence/feed_run_1_generator.log`). A flash sale: ___ events per second.
+- **Today's volume (measured):** the normal feed delivers **26.2 events per second**
+  (31,485 rows in 20 minutes) and a flash sale **58.7** (35,206 rows in 10 minutes), from the
+  generator's own counts (`docs/evidence/feed_run_1_generator.log`). Triple is 79; triple
+  in a flash sale, 176.
 - **Target:** a file's rows can be queried within 30 seconds of the file landing.
-- **Machine:** Spark container pinned to 2 CPUs and 4 GB. PostgreSQL 16 in its own
-  container, not pinned. Host: ___ (CPU model, cores, memory).
+- **Machine:** each design in its own container pinned to **2 CPUs and 4 GB**, on a laptop
+  with an Intel Core i5-8265U (4 cores, 8 threads) and 15.8 GB RAM. PostgreSQL 16 in its own
+  container, not pinned, shared by both designs.
 - **Constraint:** no cloud budget. Everything runs on one ordinary machine.
 
 ## Options
 
-1. **Spark Structured Streaming** (built and running): reads new files every 5 seconds,
-   one PostgreSQL transaction per micro-batch, with a checkpoint for restarts.
-2. **A plain Python poller** (to be built and run): every 5 seconds, list the folder, read
-   the new files with the `csv` module, and write them with the **same** SQL as option 1.
-   It remembers which files it has done in PostgreSQL, in the same transaction.
+1. **Spark Structured Streaming** (`stream_events.py`): a batch every 5 seconds, at most 50
+   files per batch, one PostgreSQL transaction per batch, a checkpoint for restarts.
+2. **A plain Python poller** (`baseline_poller.py`), built and run: list the folder, read new
+   files with the `csv` module, clean them with the same rules, write them with **the same**
+   batch writer and SQL. It remembers the files it has done in PostgreSQL, in the same
+   transaction, so a restart simply carries on.
 3. **A poll every minute**, as the developer suggested. Rejected without running it: a file
    that lands just after a poll waits up to 60 seconds, which already breaks 30 seconds.
 
 ## The numbers
 
-Same machine, same limits, same feed. Each step runs 5 minutes.
+Same machine, same limits, same feed, 3 minutes per step. Worst file, and memory, from
+`docs/load_test.md`.
 
-| Step | Rate asked (events/s) | Tool | Rate achieved | Median latency (s) | p95 (s) | Worst (s) | CPU | Memory |
-|---|---|---|---|---|---|---|---|---|
-| Today | 26 | Spark | ___ | ___ | ___ | ___ | ___ | ___ |
-| Today | 26 | Poller | ___ | ___ | ___ | ___ | ___ | ___ |
-| Flash sale | ___ | Spark / Poller | ___ | ___ | ___ | ___ | ___ | ___ |
-| Triple | ___ | Spark / Poller | ___ | ___ | ___ | ___ | ___ | ___ |
-| Triple + flash sale | ___ | Spark / Poller | ___ | ___ | ___ | ___ | ___ | ___ |
-| Higher steps, until freshness breaks or the generator stops keeping up | ___ | both | ___ | ___ | ___ | ___ | ___ | ___ |
+| Step (events/s) | Spark worst | Spark files over 30 s | Spark CPU mean / memory | Poller worst | Poller files over 30 s | Poller CPU mean / memory |
+|---|---|---|---|---|---|---|
+| Today (26) | 6.5 s | 0 | 0.35 / 1,340 MiB | 5.0 s | 0 | 0.01 / 25 MiB |
+| Flash sale (59) | 6.3 s | 0 | 0.23 / 1,385 MiB | 5.1 s | 0 | 0.00 / 25 MiB |
+| Triple (79) | 8.8 s | 0 | 0.22 / 1,399 MiB | 5.3 s | 0 | 0.03 / 25 MiB |
+| Triple + flash sale (176) | 6.7 s | 0 | 0.20 / 1,396 MiB | 5.7 s | 0 | 0.01 / 25 MiB |
+| 400 | 32.5 s | 13 of 900 | 0.72 / 1,135 MiB | 7.6 s | 0 | 0.06 / 26 MiB |
+| 800 | 57.0 s | 1,127 of 1,781 | 1.05 / 1,154 MiB | 7.6 s | 0 | 0.10 / 26 MiB |
+| 1,600 | not run | | | 7.4 s | 0 | 0.36 / 28 MiB |
 
-- Where Spark breaks: ___ events per second, or "the generator topped out at ___ first".
-- Where the poller breaks: ___ events per second.
+- **Where Spark breaks:** between 176 and 400 events per second for "every file within 30 s";
+  at 800 per second it fails with either 50 or 200 files per batch.
+- **Where the poller breaks:** not reached. It held at 1,600 events per second (61 times
+  today). The test stopped there because of the laptop's free disk (932 MB), not the poller
+  or the generator. The generator achieved every rate asked.
+- **Restarts:** Spark takes 16 to 20 s from start command to resumed stream (checkpoint on a
+  Docker volume; 98 s on the OneDrive folder). The poller's first batch came 2 s after it
+  started watching.
 
 ## Flip point
 
-The answer changes at about ___ events per second, because ___.
+**Not on this laptop's numbers.** The poller is faster, smaller and simpler at every rate we
+could test, up to 61 times today's traffic. Spark would become the right choice when one of
+these becomes true, not at a volume we measured:
+
+- the feed moves to a **queue with partitions** (the Kafka stretch), where Spark's
+  source tracks each partition's position in its checkpoint and the poller would need
+  that written by hand;
+- the work needs **state across batches**: windowed joins, sessions, deduplication over a
+  time window, which Spark does with its state store and the poller does not do at all;
+- the volume needs **more than one machine**. A single Python process will hit a ceiling
+  somewhere above 1,600 events per second; we did not reach it, so the exact number is
+  unknown.
 
 ## Decision
 
-___ (to be written from the numbers above, not before).
+**Spark is not justified by today's volume, nor by triple.** On speed, memory and simplicity
+the plain poller wins: the same correctness (the same SQL, the same reconciliation, which
+balanced across both designs), a fiftieth of the memory, and no sign of a limit at 61 times
+today.
+
+What we run: the Spark job stays the job of record for this lab, because the brief asks for
+a real streaming query and because it is ready for the queue. The poller is kept, tested and
+documented as the **recommended production design at today's volume**: if Kloud Kart had to
+pick one program to run on one small machine tomorrow, it should be the poller.
 
 ## Consequences
 
-- **What Spark costs even when it is the right choice:** start-up time of ___ seconds,
-  ___ GB of memory held while idle, more to learn and more to run than a 200-line program.
-- **What the poller costs:** restart safety, back-pressure (`maxFilesPerTrigger`) and the
-  later switch to a queue all have to be written by hand.
-- **Cost if this decision is wrong:** ___.
+- **What Spark costs even when it is the right choice:** about 1.3 GB of memory held while
+  idle, 16 to 20 s per restart, a Java runtime, and more to learn and run than a 96-line
+  program. On a slow shared folder its listing and checkpoint costs made it miss 30 seconds
+  at 400 events per second.
+- **What the poller costs:** restart safety, back-pressure and any later switch to a queue
+  are written by hand (today: 96 lines, plus the shared cleaning and batch writer).
+  It cleans with a Python twin of the Spark rules, so a rule change must be made in both;
+  a container test checks that they agree on 28 cases.
+- **Cost if this decision is wrong:** if the feed grows past what one Python process can do,
+  freshness slips. The freshness alert would show it within a minute, and the Spark job,
+  already built and tested on the same tables, can take over by stopping one program and
+  starting the other: the reconciliation proved the two can hand over without losing or
+  doubling a row.

@@ -126,7 +126,7 @@ MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -T -e HOME=/tmp spark bash 
    cd /opt/kloudkart/jobs && python3 -m pytest -q -p no:cacheprovider tests'
 ```
 
-Last run: 98 passed in the container, 52 passed on the host.
+Last run: 99 passed in the container, 52 passed on the host.
 
 ## Project layout
 

@@ -1,0 +1,11 @@
+stream events_v1: 1458 files on disk
+lines read            155109
+  header lines        1415
+  events written      108481
+  duplicates skipped  43164
+  quarantined         2049
+    bad_quantity        798
+    bad_event_time      449
+    resent_copy         433
+    cut_short           369
+balanced

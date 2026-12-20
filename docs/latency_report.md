@@ -1,5 +1,7 @@
 # Latency report: does "queryable within 30 seconds" hold?
 
+Raw outputs of every run quoted here: `docs/evidence/runs_20261220/`.
+
 **Short answer: yes, on today's feed.** On the chosen setup the median was 3.3 s, the 95th
 percentile 5.5 s and the worst 8.1 s, over 200 live files, with **0 files over 30 s**. It does
 **not** hold while the job is down: a crash or a stop costs about 20 seconds of restart plus

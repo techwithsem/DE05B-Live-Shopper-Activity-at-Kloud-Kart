@@ -1,4 +1,4 @@
-"""tests that the scoreboard follows one rule, live and rebuilt; they run in the container."""
+"""Tests that the scoreboard follows one rule, live and rebuilt; they run in the container."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ LIVE = sql.Identifier(DEFAULT_TABLE)
 
 pytestmark = [pytest.mark.container, pytest.mark.usefixtures("test_schema")]
 
-# two minutes, two categories and all three event types
+# Two minutes, two categories and all three event types
 MIXED_BATCH = [
     stage_row(),
     stage_row(event_id="e-2", row_hash="h-2", event_type="view"),
@@ -37,20 +37,20 @@ MIXED_BATCH = [
 
 
 def differing_cells(table: str) -> int:
-    """how many cells of a scoreboard table differ from a fresh count of events."""
+    """How many cells of a scoreboard table differ from a fresh count of events."""
     with connect() as conn:
         return len(conn.execute(differences(table)).fetchall())
 
 
 def test_live_scoreboard_matches_a_recount() -> None:
-    """the cells the live job builds batch by batch, file by file, equal a count of events."""
+    """The cells the live job builds batch by batch, file by file, equal a count of events."""
     write_batch(MIXED_BATCH[:2], 0, STREAM)
     write_batch(MIXED_BATCH[2:], 1, STREAM)
     assert differing_cells(DEFAULT_TABLE) == 0
 
 
 def test_devices_get_their_own_rows_and_units_add_up() -> None:
-    """drill 2's rule: one row per device, and units purchased sum the quantities."""
+    """Drill 2's rule: one row per device, and units purchased sum the quantities."""
     write_batch(
         [
             stage_row(quantity="3"),
@@ -72,8 +72,39 @@ def test_devices_get_their_own_rows_and_units_add_up() -> None:
     assert differing_cells(DEFAULT_TABLE) == 0
 
 
+def test_a_reupload_leaves_units_purchased_unchanged() -> None:
+    """The same purchases sent again add no units, in a new file or as a replayed batch.
+
+    Units are the column drill 2 added. A sum of quantities is what a duplicate would
+    inflate: the 3 units of one purchase counted twice would show 6.
+    """
+    purchases = [
+        stage_row(quantity="3"),
+        stage_row(event_id="e-2", row_hash="h-2", device="android", quantity="2"),
+    ]
+    write_batch(purchases, 0, STREAM)
+    new_name = "events_000099_x.csv"
+    reupload = [
+        stage_row(file_name=new_name, quantity="3"),
+        stage_row(
+            file_name=new_name, event_id="e-2", row_hash="h-2", device="android", quantity="2"
+        ),
+    ]
+    write_batch(reupload, 1, STREAM)
+    write_batch(purchases, 0, STREAM)
+    with connect() as conn:
+        sums = conn.execute(totals(DEFAULT_TABLE)).fetchone()
+        duplicates = conn.execute(
+            "SELECT duplicate_count FROM processed_files WHERE file_name = %(name)s",
+            {"name": new_name},
+        ).fetchone()
+    assert sums == (0, 0, 2, 5)
+    assert duplicates == (2,)
+    assert differing_cells(DEFAULT_TABLE) == 0
+
+
 def test_rebuild_repairs_a_wrong_scoreboard() -> None:
-    """a rebuild throws away whatever the table held and counts events again."""
+    """A rebuild throws away whatever the table held and counts events again."""
     write_batch(MIXED_BATCH, 0, STREAM)
     with connect() as conn:
         conn.execute(sql.SQL("UPDATE {} SET purchase_count = 99").format(LIVE))
@@ -83,7 +114,7 @@ def test_rebuild_repairs_a_wrong_scoreboard() -> None:
 
 
 def test_rebuild_fills_a_new_table() -> None:
-    """drill 2: a new scoreboard table gets the full history from events in one go."""
+    """Drill 2: a new scoreboard table gets the full history from events in one go."""
     write_batch(MIXED_BATCH, 0, STREAM)
     with connect() as conn:
         conn.execute(sql.SQL("CREATE TABLE scoreboard_next (LIKE {} INCLUDING ALL)").format(LIVE))
@@ -94,7 +125,7 @@ def test_rebuild_fills_a_new_table() -> None:
 def test_the_command_rebuilds_the_live_table_and_says_what_it_holds(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """run as a command, it puts the live table right and prints its totals."""
+    """Run as a command, it puts the live table right and prints its totals."""
     write_batch([stage_row()], 0, STREAM)
     with connect() as conn:
         conn.execute(sql.SQL("UPDATE {} SET purchase_count = 99").format(LIVE))

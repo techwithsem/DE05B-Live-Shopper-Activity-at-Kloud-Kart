@@ -45,24 +45,42 @@ Details in [docs/latency_report.md](docs/latency_report.md).
 The job creates the tables and the `cart_to_purchase_live` view on start-up, from every file
 in [jobs/sql/](jobs/sql/) except `002_queries.sql` (ready-made queries for Nana's analyst).
 
-The scoreboard rule changed in drill 2 (20 Dec 2026), to add devices and units purchased.
-No change had been handed out for the drill, so this one was chosen as a realistic request.
-The live stream moved from `events_v2` to `events_v3`, with a new checkpoint and history
-rebuilt from `events`. See [docs/evidence/drill2_live.md](docs/evidence/drill2_live.md).
+The scoreboard rule changed in drill 2 (20 Dec 2026): one row per minute, category **and
+device**, with **units purchased** added. No change had been handed out for the drill, so
+this one was chosen: it changes both the key and the measures, which the old table cannot
+hold. The live stream moved from `events_v2` to `events_v3`, with a new checkpoint and
+history rebuilt from `events`. The change counted as correct only if three checks held, and
+all three did ([docs/evidence/drill2_live.md](docs/evidence/drill2_live.md)):
+
+1. **Splitting by device moves no count.** Summed over devices, the rebuilt table equals
+   the old one at the stop: 1,000,784 views, 156,676 cart adds and 35,044 purchases in
+   both. Units purchased, the new measure, came to 48,688.
+2. **Every new cell equals a fresh count of `events`** under the new rule. This was checked
+   before the rebuild committed, and again after the drill.
+3. **The switch skipped nothing and counted nothing twice.** `reconcile.py --all` said
+   balanced over all 16,010 files on disk (1,395,988 lines). A re-upload adds no units
+   either (`test_scoreboard.py`).
 
 ## Run it
 
 You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, from this folder.
 
-1. Copy the example settings and set **one** strong password in both `POSTGRES_PASSWORD`
-   and `PGPASSWORD`. Add `COHORT=<your cohort>`, and set `CHECKPOINT_DIR=spark_checkpoints`
-   so the checkpoint lives on a Docker volume (ADR 04: on the OneDrive folder a restart
-   took 98 s, on the volume 16 to 20 s). `.env` is never committed.
+1. Copy the example settings, [.env.example](.env.example), to `.env`. Fill in your cohort
+   and **one** strong password, used for both `POSTGRES_PASSWORD` and `PGPASSWORD`; the
+   second command makes one. The example already keeps the checkpoint on a Docker volume
+   (`CHECKPOINT_DIR=spark_checkpoints`; ADR 04: on the OneDrive folder a restart took 98 s,
+   on the volume 16 to 20 s). `.env` is never committed.
 
    ```powershell
-   Copy-Item "resources Module 05/resources Module 5B/.env.example" .env
+   Copy-Item .env.example .env
    python -c "import secrets; print(secrets.token_urlsafe(24))"
    ```
+
+   The course's own files are committed with the project, under
+   `resources Module 05/resources Module 5B/`. `docker-compose.yml` builds the Spark image
+   from that folder and mounts the generator from it, so keep it where it is, and quote its
+   name, which has spaces. If it is missing, restore it with
+   `git checkout -- "resources Module 05"`.
 
 2. Start PostgreSQL and the Spark container (pinned to 2 CPUs and 4 GB):
 
@@ -111,9 +129,8 @@ You need Docker Desktop and Python 3 on the host. Commands are for PowerShell, f
 ## Reading a queue instead of the folder (the stretch)
 
 The same job reads a Kafka-API topic when its stream name starts with `kafka_`; only the
-reader changes. Why, what
-it costs, and the dated recommendation (keep the folder for now) are in
-[ADR 06](docs/decisions/ADR-06-queue-swap.md). The proof ran in its own database,
+reader changes. Why, what it costs, and the dated recommendation (keep the folder for now)
+are in [ADR 06](docs/decisions/ADR-06-queue-swap.md). The proof ran in its own database,
 `kloudkart_kafka`, so the cohort's repeated ids never reach the live tables.
 
 ```powershell
@@ -121,12 +138,13 @@ docker compose --profile kafka up -d redpanda
 docker compose exec redpanda rpk topic create shopper-events -p 3
 docker compose exec db psql -U kloudkart -c "CREATE DATABASE kloudkart_kafka"
 docker compose exec -e STREAM_NAME=kafka_v1 -e PGDATABASE=kloudkart_kafka spark spark-submit --master "local[2]" /opt/kloudkart/jobs/stream_events.py
-python -m pip install kafka-python==3.0.11
+python -m pip install --require-hashes -r alert/requirements.txt
 python "resources Module 05/resources Module 5B/event_generator.py" --cohort <your cohort> --sink kafka --bootstrap localhost:19092 --topic shopper-events
 docker compose exec -e STREAM_NAME=kafka_v1 -e PGDATABASE=kloudkart_kafka spark spark-submit --master "local[2]" --driver-memory 1g /opt/kloudkart/jobs/reconcile_topic.py --all
 ```
 
-The topic stream's stop file is
+The generator's `--sink kafka` needs kafka-python. `alert/requirements.txt` pins it by
+hash, for the alert's image and for this step. The topic stream's stop file is
 `/opt/kloudkart/checkpoints/kafka_v1.stop`. Each batch also records where it ended, per
 partition, in the table `topic_offsets`, in the same transaction as its rows. So if a
 checkpoint is lost, a new stream can start exactly where the old one stopped, instead of
@@ -159,7 +177,7 @@ The runbook's section 9 covers the topic.
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pip install --no-deps pyspark-client==4.1.4
+.\.venv\Scripts\python.exe -m pip install --no-deps -r requirements-spark-typing.txt
 .\.venv\Scripts\python.exe -m pre_commit install
 .\.venv\Scripts\pre-commit.exe run --all-files
 ```
@@ -167,19 +185,31 @@ python -m venv .venv
 The hooks run ruff (all rule sets), pylint (10/10), mypy (strict), bandit, vulture, xenon,
 sqlfluff, detect-secrets and the host tests. ruff runs with its preview rules on. On GitHub,
 [.github/workflows/checks.yml](.github/workflows/checks.yml) runs the same hooks and
-pip-audit on every push, then builds the Spark image and runs the container tests. The Spark
-and database tests run in a
-throwaway container from the same image (Git Bash shown; it needs `MSYS_NO_PATHCONV=1`):
+pip-audit on every push, then builds the Spark image and runs the container tests.
+`requirements-spark-typing.txt` holds only `pyspark-client`, so the type checker can read
+Spark's code; `--no-deps` leaves out its large extras (pandas, pyarrow, grpcio), which no
+check imports.
+
+The Spark and database tests run in a throwaway container from the same image. The test
+tools come from [jobs/tests/requirements.txt](jobs/tests/requirements.txt), every one
+pinned, so the image itself stays the course's. In PowerShell:
+
+```powershell
+docker compose run --rm --no-deps -T -e HOME=/tmp spark bash -c 'python3 -m pip install -q --user --no-warn-script-location -r /opt/kloudkart/jobs/tests/requirements.txt && export PYTHONPATH=/opt/spark/python:$(ls /opt/spark/python/lib/py4j-*.zip):$PYTHONPATH && cd /opt/kloudkart/jobs && python3 -m pytest -q -p no:cacheprovider tests'
+```
+
+In Git Bash, put `MSYS_NO_PATHCONV=1` in front, or Git Bash rewrites the container paths:
 
 ```bash
 MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -T -e HOME=/tmp spark bash -c \
-  'pip install -q --user pytest==9.2.0 kafka-python==3.0.11; export PYTHONPATH=/opt/spark/python:$(ls /opt/spark/python/lib/py4j-*.zip):$PYTHONPATH;
-   cd /opt/kloudkart/jobs && python3 -m pytest -q -p no:cacheprovider tests'
+  'python3 -m pip install -q --user --no-warn-script-location -r /opt/kloudkart/jobs/tests/requirements.txt && export PYTHONPATH=/opt/spark/python:$(ls /opt/spark/python/lib/py4j-*.zip):$PYTHONPATH && cd /opt/kloudkart/jobs && python3 -m pytest -q -p no:cacheprovider tests'
 ```
 
-Last run (20 Dec 2026, 22:02 UTC): 180 passed in the container, with statement coverage of
-97% of the application code; 96 passed on the host, where 89 more skip because they need
-Spark or the database. Every test starts pointed at a schema that does not exist, until its
+Last run (21 Dec 2026, 05:27 UTC): 181 passed in the container, with statement coverage of
+97% of the application code (1,204 statements, 37 not run); 96 passed on the host, where 90
+more skip because they need Spark or the database. Coverage comes from running the same
+tests under `python3 -m coverage run --source=/opt/kloudkart/jobs --omit="*/tests/*" -m pytest`,
+then `python3 -m coverage report`. Every test starts pointed at a schema that does not exist, until its
 own scratch schema takes over, so no test can write into the live tables.
 
 A clean copy cloned from GitHub was also run end to end: build, tests, a live feed, a
@@ -222,7 +252,29 @@ No password is written anywhere except `.env`, which Git never sees. The code co
 `psycopg.connect()` and no arguments: psycopg reads `PGHOST`, `PGUSER`, `PGPASSWORD` and the
 rest from the environment. No connection string is built or printed.
 
-## Not done
+## Known gaps
 
-- **The row-by-row writer was not built or timed.** ADR 02 rejects it on round trips
-  per batch; that figure is arithmetic, not a measurement.
+Everything the documents leave open, in one place:
+
+- **The streaming job does not restart itself after a crash.** The alert does (it is a
+  service), but the job is started by hand with the runbook's command (post-mortem,
+  follow-up 5).
+- **The alert forgets that it was firing when it restarts,** so a restart during an outage
+  sends a second `[FIRING]` with no `[RESOLVED]` between them. The runbook, section 4, says
+  how to read that (post-mortem, follow-up 9).
+- **Why some restarts take 40 s to 1 min 51 s was not found.** Earlier restarts on the same
+  volume took 16 to 20 s (post-mortem, follow-up 10; ADR 04).
+- **Upstream silence raises no alert.** If the shop stops sending files, nothing is
+  waiting, the lag is 0 and nothing fires (ADR 05).
+- **Drill 2's change was chosen by us,** because none was handed out (above).
+- **The row-by-row writer was not built or timed.** ADR 02 rejects it on round trips per
+  batch; that figure is arithmetic, not a measurement.
+- **Some limits were not measured:** latency over many hours (the latency report's longest
+  run was 10 minutes, and drill 2 then measured one hour), latency on battery or after
+  sleep, and the plain-Python poller's breaking point, which is above 1,600 events per
+  second (docs/latency_report.md, docs/evidence/drill2_live.md, docs/load_test.md).
+- **A topic keeps messages for 7 days only.** The folder's archive keeps every file; a
+  topic would need an archive of its own before the swap (ADR 06).
+- **Unattended runs need the laptop on its charger** (post-mortem, follow-up 7). On 20 Dec
+  the laptop slept twice on a critical battery, and both times are recorded where they
+  touched a run.

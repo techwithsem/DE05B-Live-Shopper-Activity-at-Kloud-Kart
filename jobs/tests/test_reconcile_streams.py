@@ -1,4 +1,4 @@
-"""tests for the reconciliation from the command line; they run in the container on postgresql."""
+"""Tests for the reconciliation from the command line; they run in the container on PostgreSQL."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ pytestmark = [pytest.mark.container, pytest.mark.usefixtures("test_schema")]
 
 
 def test_all_finds_every_stream_on_record() -> None:
-    """after a switch, --all checks the old and the new stream together."""
+    """After a switch, --all checks the old and the new stream together."""
     write_batch([stage_row()], 0, "events_old")
     write_batch([stage_row(file_name="events_000002_x.csv", event_id="e-2")], 0, "events_new")
     with connect() as conn:
@@ -33,7 +33,7 @@ def test_all_finds_every_stream_on_record() -> None:
 
 
 def test_all_keeps_folder_and_topic_streams_apart() -> None:
-    """each kind of stream is counted against its own source, never the other's."""
+    """Each kind of stream is counted against its own source, never the other's."""
     write_batch([stage_row()], 0, "events_v3")
     write_batch([stage_row(file_name="events_000002_x.csv", event_id="e-2")], 0, "kafka_v1")
     with connect() as conn:
@@ -55,9 +55,9 @@ def test_each_tool_refuses_the_other_source(
 
 
 def land_one_written_file(landing: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """land one file and write it with the plain python poller, into the test schema.
+    """Land one file and write it with the plain Python poller, into the test schema.
 
-    called from the test body, so test_schema is always in place first.
+    Called from the test body, so test_schema is always in place first.
     """
     monkeypatch.setenv("LANDING_DIR", str(landing))
     monkeypatch.setenv("STREAM_NAME", "poller_test")
@@ -68,7 +68,7 @@ def land_one_written_file(landing: Path, monkeypatch: pytest.MonkeyPatch) -> Non
 def test_balanced_until_a_new_file_lands(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """every line accounted for says balanced; a file not yet read is named, with exit 1."""
+    """Every line accounted for says balanced; a file not yet read is named, with exit 1."""
     land_one_written_file(tmp_path, monkeypatch)
     assert reconcile.main(["--all"]) == 0
     assert capsys.readouterr().out.endswith("balanced\n")
@@ -81,7 +81,7 @@ def test_balanced_until_a_new_file_lands(
 def test_a_scoreboard_changed_by_hand_is_caught(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """a scoreboard cell that no longer matches a recount of the events is reported."""
+    """A scoreboard cell that no longer matches a recount of the events is reported."""
     land_one_written_file(tmp_path, monkeypatch)
     with connect() as conn:
         conn.execute("UPDATE scoreboard_v3 SET view_count = view_count + 1")
@@ -92,7 +92,7 @@ def test_a_scoreboard_changed_by_hand_is_caught(
 def test_a_folder_file_read_by_two_streams_counts_once(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """a new checkpoint may read a file the old stream had not archived; it reads it whole."""
+    """A new checkpoint may read a file the old stream had not archived; it reads it whole."""
     name = "events_000001_a.csv"
     write_batch([stage_row(file_name=name)], 0, "events_old")
     write_batch([stage_row(file_name=name)], 0, "events_new")
@@ -104,7 +104,7 @@ def test_a_folder_file_read_by_two_streams_counts_once(
 def test_a_topic_batch_split_over_two_streams_adds_up(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """a resumed stream reads the rest of a batch the old one began; a re-read shows double."""
+    """A resumed stream reads the rest of a batch the old one began; a re-read shows double."""
     name = "events_000001_a.csv"
     write_batch([stage_row(file_name=name)], 0, "kafka_old")
     rest = [stage_row(file_name=name, event_id="e-2", row_hash="content-2")]

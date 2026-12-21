@@ -1,4 +1,4 @@
-"""one list of cleaning cases that both cleaners must pass: spark's and plain python's."""
+"""One list of cleaning cases that both cleaners must pass: Spark's and plain Python's."""
 
 from __future__ import annotations
 
@@ -10,13 +10,13 @@ TEN_AM = "2026-12-20T10:00:00.000000Z"
 
 
 def with_field(index: int, value: str) -> str:
-    """the good line with one field swapped."""
+    """The good line with one field swapped."""
     fields = GOOD.split(",")
     fields[index] = value
     return ",".join(fields)
 
 
-# each case: a raw line, then the stage values it must produce (only the ones checked)
+# Each case: a raw line, then the stage values it must produce (only the ones checked)
 CASES: list[tuple[str, dict[str, str | None]]] = [
     (HEADER, {"is_header": "true", "reason": None}),
     (GOOD, {"is_header": "false", "reason": None, "event_time": TEN_AM, "city": "Accra"}),

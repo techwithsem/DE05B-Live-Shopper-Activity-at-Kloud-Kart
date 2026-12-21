@@ -1,5 +1,5 @@
-# settings for the code checkers. the jobs run inside the lab's spark container, so every
-# checker judges the code as python 3.10, the oldest python that container may have.
+# Settings for the code checkers. The jobs run inside the lab's Spark container, so every
+# checker judges the code as Python 3.10, the oldest Python that container may have.
 
 [project]
 name = "kloudkart-live-shopper"
@@ -11,23 +11,20 @@ requires-python = ">=3.10"
 line-length = 100
 target-version = "py310"
 src = ["jobs", "tools"]
-# provided by the course and kept exactly as given
+# Provided by the course and kept exactly as given
 extend-exclude = ["resources Module 05"]
 
 [tool.ruff.lint]
 select = ["ALL"]
-# the newest rules too, pinned by the ruff version in requirements-dev.txt
+# The newest rules too, pinned by the ruff version in requirements-dev.txt
 preview = true
 ignore = [
-    "COM812",  # clashes with the ruff formatter
-    "D203",    # clashes with d211
-    "D213",    # clashes with d212
-    "D400",    # docstrings are plain lower-case sentences by house rule
-    "D415",    # same as d400
-    "D403",    # docstrings start in lower case by house rule
-    "CPY001",  # a lab project carries no copyright header
-    "N812",    # "functions as F" is the standard pyspark import
-    "RUF105",  # keep "# noqa", the form every reader and tool knows, not a ruff-only spelling
+    "COM812",  # Clashes with the ruff formatter
+    "D203",    # Clashes with D211
+    "D213",    # Clashes with D212
+    "CPY001",  # A lab project carries no copyright header
+    "N812",    # "functions as F" is the standard PySpark import
+    "RUF105",  # Keep "# noqa", the form every reader and tool knows, not a ruff-only spelling
 ]
 
 [tool.ruff.lint.flake8-import-conventions.extend-aliases]
@@ -38,14 +35,14 @@ ignore = [
 "tools/tests/**" = ["S101", "PLR2004", "INP001"]
 "jobs/*.py" = ["INP001"]
 "tools/*.py" = ["INP001"]
-# the one autouse fixture is the safety net that keeps every test off the live tables
+# The one autouse fixture is the safety net that keeps every test off the live tables
 "jobs/tests/conftest.py" = ["pytest-fixture-autouse"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
 [tool.ruff.lint.pydoclint]
-# house rule: most functions have a one-line docstring; longer ones must document returns
+# House rule: most functions have a one-line docstring; longer ones must document returns
 ignore-one-line-docstrings = true
 
 [tool.ruff.format]
@@ -61,7 +58,7 @@ fail-under = 10.0
 max-line-length = 100
 
 [tool.pylint.typecheck]
-# the jobs run on linux; pylint runs on windows, whose signal module has no sigkill
+# The jobs run on Linux; pylint runs on Windows, whose signal module has no SIGKILL
 generated-members = ["signal.SIGKILL"]
 
 [tool.pylint.design]
@@ -76,7 +73,7 @@ python_version = "3.10"
 strict = true
 mypy_path = "jobs,tools"
 explicit_package_bases = true
-# every job runs inside the linux container, so check against linux
+# Every job runs inside the Linux container, so check against Linux
 platform = "linux"
 exclude = ["resources Module 05/"]
 

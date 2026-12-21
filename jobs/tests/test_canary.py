@@ -1,4 +1,4 @@
-"""tests for the canary file that times the pipeline end to end."""
+"""Tests for the canary file that times the pipeline end to end."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 def test_canary_is_one_header_line_with_no_hidden_file_left(tmp_path: Path) -> None:
-    """the canary adds no event, and the hidden file is renamed, never left behind."""
+    """The canary adds no event, and the hidden file is renamed, never left behind."""
     name = canary.drop_canary(tmp_path)
     assert name.startswith("canary_")
     assert [path.name for path in tmp_path.iterdir()] == [name]
@@ -28,7 +28,7 @@ def test_canary_is_one_header_line_with_no_hidden_file_left(tmp_path: Path) -> N
 @pytest.mark.container
 @pytest.mark.usefixtures("test_schema")
 def test_waits_until_the_file_is_recorded(monkeypatch: pytest.MonkeyPatch) -> None:
-    """a recorded file is found at once; a file never recorded gives up with none."""
+    """A recorded file is found at once; a file never recorded gives up with None."""
     monkeypatch.setattr(canary, "GIVE_UP_SECONDS", 0.3)
     monkeypatch.setattr(canary, "POLL_SECONDS", 0.1)
     write_batch([stage_row(file_name="canary_x.csv")], 0, STREAM)
@@ -39,7 +39,7 @@ def test_waits_until_the_file_is_recorded(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def record_the_canary_when_it_lands(landing: Path) -> None:
-    """stand in for the job: record the first canary file as soon as it appears."""
+    """Stand in for the job: record the first canary file as soon as it appears."""
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         names = [path.name for path in landing.glob("canary_*.csv")]
@@ -54,7 +54,7 @@ def record_the_canary_when_it_lands(landing: Path) -> None:
 def test_the_command_reports_the_time_to_queryable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """the canary is dropped, the stand-in job records it, and the time is printed."""
+    """The canary is dropped, the stand-in job records it, and the time is printed."""
     monkeypatch.setenv("LANDING_DIR", str(tmp_path))
     monkeypatch.setenv("STREAM_NAME", STREAM)
     job = threading.Thread(target=record_the_canary_when_it_lands, args=(tmp_path,), daemon=True)
@@ -69,7 +69,7 @@ def test_the_command_reports_the_time_to_queryable(
 def test_the_command_gives_up_when_no_job_runs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """with no job to record the canary, it says so and exits with 1."""
+    """With no job to record the canary, it says so and exits with 1."""
     monkeypatch.setenv("LANDING_DIR", str(tmp_path))
     monkeypatch.setenv("STREAM_NAME", STREAM)
     monkeypatch.setattr(canary, "GIVE_UP_SECONDS", 0.3)

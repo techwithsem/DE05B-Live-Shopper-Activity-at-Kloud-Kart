@@ -1,14 +1,14 @@
-"""check, top to bottom, that every landed line is accounted for and nothing counted twice.
+"""Check, top to bottom, that every landed line is accounted for and nothing counted twice.
 
-it compares the files on disk (landed and archived) with what the named streams recorded,
-and the scoreboard with a fresh count from the events table. it prints "balanced", or every
-difference it found, and exits with 1 when anything is off. run it in the container:
+It compares the files on disk (landed and archived) with what the named streams recorded,
+and the scoreboard with a fresh count from the events table. It prints "balanced", or every
+difference it found, and exits with 1 when anything is off. Run it in the container:
     docker compose exec spark python3 /opt/kloudkart/jobs/reconcile.py --all
---all checks every stream on record. after a switch to a new checkpoint (drill 2) the old
+--all checks every stream on record. After a switch to a new checkpoint (drill 2) the old
 stream read the files before the switch and the new one the files after it, so a check of
-one stream alone would report the other's files as missing. names can also be given:
+one stream alone would report the other's files as missing. Names can also be given:
     reconcile.py events_v2 events_v3
-with no argument it checks the job's own stream (STREAM_NAME). streams that read the topic
+With no argument it checks the job's own stream (STREAM_NAME). Streams that read the topic
 (names starting kafka_) are checked against the topic by reconcile_topic.py instead.
 """
 
@@ -30,9 +30,9 @@ if TYPE_CHECKING:
 
 ALL_STREAMS = "SELECT DISTINCT stream_name FROM processed_files ORDER BY stream_name"
 
-# a file can be on record under two streams, and what that means depends on the source.
-# a folder file is always read whole: a new checkpoint may read a file the old stream had
-# not archived yet (87 files on 20 dec 2026), so the larger count is the file's. a topic
+# A file can be on record under two streams, and what that means depends on the source.
+# A folder file is always read whole: a new checkpoint may read a file the old stream had
+# not archived yet (87 files on 20 Dec 2026), so the larger count is the file's. A topic
 # batch can be split: a stream started with RESUME_FROM reads only the rest of a batch the
 # old stream began, so the counts add up, and a batch read twice shows up as double.
 FILE_COUNTS = """
@@ -44,7 +44,7 @@ WHERE stream_name = ANY(%(streams)s)
 GROUP BY file_name
 """
 
-# what the stream recorded per file must match what it wrote to the tables
+# What the stream recorded per file must match what it wrote to the tables
 STREAM_TOTALS = """
 SELECT
     coalesce(sum(line_count), 0),
@@ -66,13 +66,13 @@ GROUP BY reason ORDER BY count(*) DESC
 
 
 def count_lines(path: Path) -> int:
-    """count lines the way spark's text reader does: a last line without a newline counts."""
+    """Count lines the way Spark's text reader does: a last line without a newline counts."""
     data = path.read_bytes()
     return data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
 
 
 def lines_on_disk(landing_dir: Path) -> dict[str, int]:
-    """every feed file under the landing folder, archive included, with its line count."""
+    """Every feed file under the landing folder, archive included, with its line count."""
     paths = [path for pattern in FILE_PATTERNS for path in landing_dir.rglob(pattern)]
     return {path.name: count_lines(path) for path in paths}
 
@@ -80,7 +80,7 @@ def lines_on_disk(landing_dir: Path) -> dict[str, int]:
 def compare_files(
     on_disk: dict[str, int], recorded: dict[str, int], where: str = "on disk"
 ) -> list[str]:
-    """files not yet processed, files read before they were complete, and unknown files."""
+    """Files not yet processed, files read before they were complete, and unknown files."""
     problems = []
     waiting = sorted(set(on_disk) - set(recorded))
     if waiting:
@@ -97,7 +97,7 @@ def compare_files(
 
 
 def compare_totals(totals: tuple[int, ...]) -> tuple[list[str], list[str]]:
-    """the line accounting for the stream, and any total that does not match."""
+    """The line accounting for the stream, and any total that does not match."""
     lines, headers, written, duplicates, quarantined, events, quarantine_rows = totals
     report = [
         f"lines read            {lines}",
@@ -119,13 +119,13 @@ def compare_totals(totals: tuple[int, ...]) -> tuple[list[str], list[str]]:
 def chosen_streams(
     conn: psycopg.Connection[TupleRow], argv: list[str], own_stream: str, *, topic: bool = False
 ) -> list[str]:
-    """the streams to check: every one on record with --all, the ones named, or the job's own.
+    """The streams to check: every one on record with --all, the ones named, or the job's own.
 
     --all takes the folder streams, or with topic=True the topic streams, never both: each
     kind is counted against its own source.
 
     Returns:
-        the stream names, sorted when they come from --all.
+        The stream names, sorted when they come from --all.
     """
     if argv == ["--all"]:
         names = [str(row[0]) for row in conn.execute(ALL_STREAMS)]
@@ -134,7 +134,7 @@ def chosen_streams(
 
 
 def reconcile(argv: list[str], settings: Settings, at_source: dict[str, int], where: str) -> int:
-    """compare what the source holds with what the chosen streams recorded, and print it."""
+    """Compare what the source holds with what the chosen streams recorded, and print it."""
     with connect() as conn:
         topic = settings.source == "kafka"
         streams = chosen_streams(conn, argv, settings.stream_name, topic=topic)
@@ -164,7 +164,7 @@ def reconcile(argv: list[str], settings: Settings, at_source: dict[str, int], wh
 
 
 def main(argv: list[str]) -> int:
-    """reconcile one or more folder streams against the files on disk."""
+    """Reconcile one or more folder streams against the files on disk."""
     settings = load_settings()
     if settings.source == "kafka":
         sys.stderr.write(

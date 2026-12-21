@@ -1,8 +1,8 @@
-"""time one file from landing to queryable, with a stopwatch that does not trust the job.
+"""Time one file from landing to queryable, with a stopwatch that does not trust the job.
 
-it drops a header-only file into the landing folder and polls postgresql until the file
-shows up in processed_files. a header-only file goes through the same steps as a real one
-but adds no event, so nana's numbers are never touched. run it in the container:
+It drops a header-only file into the landing folder and polls PostgreSQL until the file
+shows up in processed_files. A header-only file goes through the same steps as a real one
+but adds no event, so Nana's numbers are never touched. Run it in the container:
     docker compose exec spark python3 /opt/kloudkart/jobs/canary.py
 """
 
@@ -29,7 +29,7 @@ SELECT 1 FROM processed_files WHERE stream_name = %(stream)s AND file_name = %(f
 
 
 def drop_canary(landing_dir: Path) -> str:
-    """write the canary under a hidden name, then rename it, as the web team does."""
+    """Write the canary under a hidden name, then rename it, as the web team does."""
     name = f"canary_{datetime.now(timezone.utc):%Y%m%dT%H%M%S%f}.csv"
     hidden = landing_dir / f".{name}.partial"
     hidden.write_text(",".join(FEED_COLUMNS) + "\n", encoding="utf-8")
@@ -38,20 +38,20 @@ def drop_canary(landing_dir: Path) -> str:
 
 
 def wait_until_queryable(stream: str, name: str) -> float | None:
-    """seconds until the file is in the tables, or none after two minutes."""
+    """Seconds until the file is in the tables, or None after two minutes."""
     started = time.monotonic()
     with connect() as conn:
         while time.monotonic() - started < GIVE_UP_SECONDS:
             if conn.execute(FILE_SEEN, {"stream": stream, "file": name}).fetchone():
                 return time.monotonic() - started
-            # end the read so the next poll sees newly committed rows
+            # End the read so the next poll sees newly committed rows
             conn.rollback()
             time.sleep(POLL_SECONDS)
     return None
 
 
 def main() -> int:
-    """drop one canary and report how long it took to become queryable."""
+    """Drop one canary and report how long it took to become queryable."""
     settings = load_settings()
     name = drop_canary(settings.landing_dir)
     seconds = wait_until_queryable(settings.stream_name, name)

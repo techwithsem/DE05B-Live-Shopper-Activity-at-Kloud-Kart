@@ -1,4 +1,4 @@
-"""tests for the plain python poller; they run in the container on postgresql."""
+"""Tests for the plain Python poller; they run in the container on PostgreSQL."""
 
 from __future__ import annotations
 
@@ -22,12 +22,12 @@ STREAM = "poller_test"
 
 
 def poller_settings(landing: Path, max_files: int = 50) -> Settings:
-    """settings for a poller watching a scratch landing folder."""
+    """Settings for a poller watching a scratch landing folder."""
     return Settings(landing, landing / "cp", STREAM, "scoreboard_v3", 1, max_files, 30)
 
 
 def test_a_round_writes_new_files_and_archives_them(tmp_path: Path) -> None:
-    """every new file is written once and moved to the archive; a second round finds none."""
+    """Every new file is written once and moved to the archive; a second round finds none."""
     write_feed_file(tmp_path, "events_000001_a.csv", 2)
     write_feed_file(tmp_path, "events_000002_b.csv", 3, first=10)
     settings = poller_settings(tmp_path)
@@ -48,18 +48,18 @@ def test_a_round_writes_new_files_and_archives_them(tmp_path: Path) -> None:
 
 
 def test_a_file_written_before_a_crash_is_only_moved(tmp_path: Path) -> None:
-    """a file already recorded but still in the folder is archived, not written again."""
+    """A file already recorded but still in the folder is archived, not written again."""
     write_feed_file(tmp_path, "events_000001_a.csv", 2)
     settings = poller_settings(tmp_path)
     run_once(settings)
-    # put it back, as if the crash came after the commit but before the move
+    # Put it back, as if the crash came after the commit but before the move
     (settings.archive_dir / "events_000001_a.csv").rename(tmp_path / "events_000001_a.csv")
     assert run_once(settings) == 0
     assert landed_files(tmp_path) == []
 
 
 def test_a_round_takes_at_most_the_file_limit(tmp_path: Path) -> None:
-    """the oldest files go first, and no more than the limit in one round."""
+    """The oldest files go first, and no more than the limit in one round."""
     for number in range(1, 4):
         write_feed_file(tmp_path, f"events_00000{number}_x.csv", 1, first=number)
     settings = poller_settings(tmp_path, max_files=2)
@@ -70,7 +70,7 @@ def test_a_round_takes_at_most_the_file_limit(tmp_path: Path) -> None:
 def test_the_loop_writes_the_waiting_file_then_rests(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """a round writes what is waiting; with nothing more to do, it rests until the trigger."""
+    """A round writes what is waiting; with nothing more to do, it rests until the trigger."""
     write_feed_file(tmp_path, "events_000001_a.csv", 2)
     monkeypatch.setenv("LANDING_DIR", str(tmp_path))
     monkeypatch.setenv("STREAM_NAME", STREAM)

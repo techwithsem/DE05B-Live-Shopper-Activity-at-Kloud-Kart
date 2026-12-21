@@ -1,6 +1,6 @@
-"""the same cleaning rules as clean.py, in plain python, for the design that runs without spark.
+"""The same cleaning rules as clean.py, in plain Python, for the design that runs without Spark.
 
-jobs/baseline_poller.py uses it. both cleaners are tested against one shared list of
+jobs/baseline_poller.py uses it. Both cleaners are tested against one shared list of
 cases (jobs/tests/cleaning_cases.py), so they cannot quietly drift apart.
 """
 
@@ -26,7 +26,7 @@ Fields = dict[str, str | None]
 
 
 def split_line(line: str) -> Fields:
-    """split one csv line into named fields; missing or empty fields are none, as in spark."""
+    """Split one CSV line into named fields; missing or empty fields are None, as in Spark."""
     values = next(csv.reader([line]), [])
     return {
         name: (values[i] or None) if i < len(values) else None for i, name in enumerate(COLUMNS)
@@ -34,13 +34,13 @@ def split_line(line: str) -> Fields:
 
 
 def blank_to_none(value: str | None) -> str | None:
-    """trim spaces and treat an empty value as missing."""
+    """Trim spaces and treat an empty value as missing."""
     trimmed = value.strip(" ") if value is not None else None
     return trimmed or None
 
 
 def parse_event_time(raw: str | None) -> datetime | None:
-    """read the four time layouts the feed uses, as utc; anything else gives none."""
+    """Read the four time layouts the feed uses, as UTC; anything else gives None."""
     text = blank_to_none(raw)
     if text is None:
         return None
@@ -56,7 +56,7 @@ def parse_event_time(raw: str | None) -> datetime | None:
 
 
 def parse_price(raw: str | None, currency: str | None) -> Decimal | None:
-    """the unit price in cedis, pesewas divided by 100; text that is not a number gives none."""
+    """The unit price in cedis, pesewas divided by 100; text that is not a number gives None."""
     text = blank_to_none(raw)
     unit = (blank_to_none(currency) or "").upper()
     if text is None or not PLAIN_PRICE.match(text) or unit not in {"GHS", "GHP"}:
@@ -66,18 +66,18 @@ def parse_price(raw: str | None, currency: str | None) -> Decimal | None:
 
 
 def whole_number(raw: str | None) -> int | None:
-    """a whole number, or none when the value is anything else."""
+    """A whole number, or None when the value is anything else."""
     text = blank_to_none(raw)
     return int(text) if text is not None and WHOLE_NUMBER.match(text) else None
 
 
 def lookup(spellings: dict[str, str], raw: str | None) -> str | None:
-    """the one clean spelling of a value, ignoring case and spaces; unknown values give none."""
+    """The one clean spelling of a value, ignoring case and spaces; unknown values give None."""
     return spellings.get((raw or "").strip(" ").lower())
 
 
 def clean_fields(fields: Fields) -> dict[str, object]:
-    """the cleaned values of one line, before any rule is checked."""
+    """The cleaned values of one line, before any rule is checked."""
     city = blank_to_none(fields["city"])
     return {
         "event_id": blank_to_none(fields["event_id"]),
@@ -96,7 +96,7 @@ def clean_fields(fields: Fields) -> dict[str, object]:
 
 
 def reason_for(row: dict[str, object]) -> str | None:
-    """name the first rule a row breaks, in the same order as clean.py."""
+    """Name the first rule a row breaks, in the same order as clean.py."""
     quantity = row["quantity"]
     rules = (
         ("cut_short", row["city"] is None),
@@ -110,7 +110,7 @@ def reason_for(row: dict[str, object]) -> str | None:
 
 
 def as_spark_text(value: object) -> str:
-    """write a value the way spark casts it to text, so fingerprints match spark's."""
+    """Write a value the way Spark casts it to text, so fingerprints match Spark's."""
     if value is None:
         return ""
     if isinstance(value, datetime):
@@ -120,14 +120,14 @@ def as_spark_text(value: object) -> str:
 
 
 def fingerprint(row: dict[str, object]) -> str:
-    """the same fingerprint as clean.py: what the event says, without its id."""
+    """The same fingerprint as clean.py: what the event says, without its id."""
     names = [name for name in FEED_COLUMNS if name not in {"event_id", "currency"}]
     joined = "|".join(as_spark_text(row[name]) for name in names)
     return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
 
 def iso(moment: datetime) -> str:
-    """a utc time in the layout the stage table reads."""
+    """A UTC time in the layout the stage table reads."""
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
@@ -142,7 +142,7 @@ def lateness_flag(landed: datetime, event_time: object, late_after_minutes: int)
 def clean_line(
     line: str, file_name: str, landed: datetime, late_after_minutes: int
 ) -> tuple[str | None, ...]:
-    """clean one raw line into the stage row the batch writer expects, all as text."""
+    """Clean one raw line into the stage row the batch writer expects, all as text."""
     fields = split_line(line)
     is_header = fields["event_id"] == "event_id"
     row = clean_fields(fields)

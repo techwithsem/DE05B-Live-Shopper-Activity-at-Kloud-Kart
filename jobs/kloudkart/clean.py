@@ -1,7 +1,7 @@
-"""turn raw feed lines into clean rows, or into quarantine rows that say why.
+"""Turn raw feed lines into clean rows, or into quarantine rows that say why.
 
-only spark's built-in functions are used, never python udfs, so the work stays inside
-spark's engine (reading chapter 6.1). the findings behind every rule are in
+Only Spark's built-in functions are used, never Python udfs, so the work stays inside
+Spark's engine (reading chapter 6.1). The findings behind every rule are in
 docs/data_findings.md.
 """
 
@@ -17,10 +17,10 @@ from kloudkart.schema import (
     FEED_SCHEMA_DDL,
 )
 
-# the text layouts of event_time, all utc; epoch milliseconds are read separately
+# The text layouts of event_time, all UTC; epoch milliseconds are read separately
 TIME_LAYOUTS = ("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ssXXX", "dd/MM/yyyy HH:mm")
 
-# the fingerprint covers what the event says: not its id, and not the currency, which
+# The fingerprint covers what the event says: not its id, and not the currency, which
 # is already folded into unit_price
 FINGERPRINT_COLUMNS = tuple(name for name in FEED_COLUMNS if name not in {"event_id", "currency"})
 
@@ -28,18 +28,18 @@ TIMESTAMP_LAYOUT = "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX"
 
 
 def _blank_to_null(value: Column) -> Column:
-    """trim a text value and treat an empty one as missing."""
+    """Trim a text value and treat an empty one as missing."""
     return F.nullif(F.trim(value), F.lit(""))
 
 
 def _lookup(spellings: dict[str, str], value: Column) -> Column:
-    """map a value to its one clean spelling, ignoring case and spaces; unknown values give null."""
+    """Map a value to its one clean spelling, ignoring case and spaces; unknown values give null."""
     pairs = [F.lit(part) for pair in spellings.items() for part in pair]
     return F.try_element_at(F.create_map(*pairs), F.lower(F.trim(value)))
 
 
 def parse_event_time(raw: Column) -> Column:
-    """read the four time layouts the feed uses; anything else gives null."""
+    """Read the four time layouts the feed uses; anything else gives null."""
     text = F.trim(raw)
     from_epoch = F.when(text.rlike(r"^[0-9]{13}$"), F.timestamp_millis(text.try_cast("long")))
     from_layouts = [F.try_to_timestamp(text, F.lit(layout)) for layout in TIME_LAYOUTS]
@@ -47,14 +47,14 @@ def parse_event_time(raw: Column) -> Column:
 
 
 def parse_price(price: Column, currency: Column) -> Column:
-    """the unit price in cedis; pesewa prices are divided by 100.
+    """The unit price in cedis; pesewa prices are divided by 100.
 
-    anything that is not a plain number gives null: the text values in the feed ("N/A",
+    Anything that is not a plain number gives null: the text values in the feed ("N/A",
     "GHS 240.00", "1,240.00") are the same few strings on many different products, so they
     are placeholders, not prices.
 
     Returns:
-        a decimal column of cedis, null when the price or the currency is not usable.
+        A decimal column of cedis, null when the price or the currency is not usable.
     """
     text = F.trim(price)
     number = F.when(text.rlike(r"^[0-9]{1,9}(\.[0-9]{1,2})?$"), text.try_cast("decimal(14,2)"))
@@ -64,9 +64,9 @@ def parse_price(price: Column, currency: Column) -> Column:
 
 
 def _reason() -> Column:
-    """name the first rule a row breaks; a clean row or a header line gets null."""
+    """Name the first rule a row breaks; a clean row or a header line gets null."""
     rules = (
-        # a row cut short loses its last column first, and city is the last one
+        # A row cut short loses its last column first, and city is the last one
         ("cut_short", F.col("city").isNull()),
         ("missing_event_id", F.col("event_id").isNull()),
         ("bad_event_time", F.col("event_time").isNull()),
@@ -81,13 +81,13 @@ def _reason() -> Column:
 
 
 def _fingerprint() -> Column:
-    """a fingerprint of what the event says; it tells a true repeat from a reused event_id."""
+    """A fingerprint of what the event says; it tells a true repeat from a reused event_id."""
     parts = [F.coalesce(F.col(name).cast("string"), F.lit("")) for name in FINGERPRINT_COLUMNS]
     return F.sha2(F.concat_ws("|", *parts), 256)
 
 
 def clean_lines(lines: DataFrame, late_after_minutes: int) -> DataFrame:
-    """parse and clean feed lines; needs the columns raw_line, file_name and landed_at."""
+    """Parse and clean feed lines; needs the columns raw_line, file_name and landed_at."""
     fields = F.from_csv(F.col("raw_line"), FEED_SCHEMA_DDL, {"mode": "PERMISSIVE"})
     parsed = lines.withColumn("f", fields)
     cleaned = parsed.select(
@@ -119,7 +119,7 @@ def clean_lines(lines: DataFrame, late_after_minutes: int) -> DataFrame:
 
 
 def as_text(rows: DataFrame, columns: tuple[str, ...]) -> DataFrame:
-    """pick the columns in order and turn each into text that postgresql reads back exactly."""
+    """Pick the columns in order and turn each into text that PostgreSQL reads back exactly."""
     types = dict(rows.dtypes)
     picked = [
         F.date_format(F.col(name), TIMESTAMP_LAYOUT).alias(name)

@@ -1,1 +1,1 @@
-"""shared code for the kloud kart live shopper pipeline."""
+"""Shared code for the kloud kart live shopper pipeline."""

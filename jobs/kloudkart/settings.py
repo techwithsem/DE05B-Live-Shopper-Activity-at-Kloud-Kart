@@ -1,4 +1,4 @@
-"""settings for every job, read from environment variables so nothing is written into the code."""
+"""Settings for every job, read from environment variables so nothing is written into the code."""
 
 from __future__ import annotations
 
@@ -9,22 +9,22 @@ from pathlib import Path
 
 from kloudkart.scoreboard import DEFAULT_TABLE
 
-# a stream or table name becomes a folder name or part of the sql, so keep it plain
+# A stream or table name becomes a folder name or part of the SQL, so keep it plain
 _PLAIN_NAME = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 
-# a stream whose name starts with this reads the kafka-api topic instead of the landing
-# folder (the stretch, adr 06). the name alone decides, so a stream and its source can never
+# A stream whose name starts with this reads the Kafka-API topic instead of the landing
+# folder (the stretch, ADR 06). The name alone decides, so a stream and its source can never
 # disagree, and the reconciliation knows which source to count against.
 KAFKA_STREAM_PREFIX = "kafka_"
 
 
 def _text(name: str, default: str) -> str:
-    """return an environment variable, or the default when it is unset or blank."""
+    """Return an environment variable, or the default when it is unset or blank."""
     return os.environ.get(name, "").strip() or default
 
 
 def _whole_number(name: str, default: int) -> int:
-    """return an environment variable as a positive whole number, or stop with a clear message."""
+    """Return an environment variable as a positive whole number, or stop with a clear message."""
     raw = _text(name, str(default))
     if not raw.isdigit() or int(raw) == 0:
         msg = f"{name} must be a positive whole number, got {raw!r}"
@@ -33,7 +33,7 @@ def _whole_number(name: str, default: int) -> int:
 
 
 def _plain_name(name: str, default: str) -> str:
-    """return an environment variable that must be a short lower-case name."""
+    """Return an environment variable that must be a short lower-case name."""
     value = _text(name, default)
     if not _PLAIN_NAME.match(value):
         msg = f"{name} must be lower-case letters, digits and underscores, got {value!r}"
@@ -43,7 +43,7 @@ def _plain_name(name: str, default: str) -> str:
 
 @dataclass(frozen=True)
 class Settings:
-    """everything a job needs to know about where it runs and how often."""
+    """Everything a job needs to know about where it runs and how often."""
 
     landing_dir: Path
     checkpoint_dir: Path
@@ -55,14 +55,14 @@ class Settings:
 
     @property
     def source(self) -> str:
-        """where this stream reads the feed: "kafka" for a topic stream, else "folder"."""
+        """Where this stream reads the feed: "kafka" for a topic stream, else "folder"."""
         return "kafka" if self.stream_name.startswith(KAFKA_STREAM_PREFIX) else "folder"
 
     @property
     def archive_dir(self) -> Path:
-        """where finished files are moved, never deleted.
+        """Where finished files are moved, never deleted.
 
-        inside the landing folder, so a move is a quick rename on the same disk. the job
+        Inside the landing folder, so a move is a quick rename on the same disk. The job
         watches only files directly in the landing folder, so archived files are never read
         twice.
         """
@@ -70,21 +70,21 @@ class Settings:
 
     @property
     def checkpoint_path(self) -> Path:
-        """the checkpoint folder of this stream; a new stream name always starts a fresh one."""
+        """The checkpoint folder of this stream; a new stream name always starts a fresh one."""
         return self.checkpoint_dir / self.stream_name
 
     @property
     def stop_file(self) -> Path:
-        """the file an operator creates to stop this stream between two batches."""
+        """The file an operator creates to stop this stream between two batches."""
         return self.checkpoint_dir / f"{self.stream_name}.stop"
 
 
 def load_settings() -> Settings:
-    """read the settings, with defaults that match the paths in docker-compose.yml."""
+    """Read the settings, with defaults that match the paths in docker-compose.yml."""
     return Settings(
         landing_dir=Path(_text("LANDING_DIR", "/opt/kloudkart/landing")),
         checkpoint_dir=Path(_text("CHECKPOINT_DIR", "/opt/kloudkart/checkpoints")),
-        # events_v3 since drill 2 on 20 dec 2026; events_v1 and events_v2 are retired streams
+        # events_v3 since drill 2 on 20 Dec 2026; events_v1 and events_v2 are retired streams
         stream_name=_plain_name("STREAM_NAME", "events_v3"),
         scoreboard_table=_plain_name("SCOREBOARD_TABLE", DEFAULT_TABLE),
         trigger_seconds=_whole_number("TRIGGER_SECONDS", 5),
@@ -95,7 +95,7 @@ def load_settings() -> Settings:
 
 @dataclass(frozen=True)
 class TopicSettings:
-    """where a topic stream finds the broker and the topic, and how much it takes at once.
+    """Where a topic stream finds the broker and the topic, and how much it takes at once.
 
     resume_from names an old topic stream: a new stream with no checkpoint yet then starts
     at the position the old one recorded, instead of at the oldest message kept.
@@ -108,13 +108,13 @@ class TopicSettings:
 
 
 def load_topic_settings() -> TopicSettings:
-    """read the topic settings; only a stream named kafka_... uses them."""
+    """Read the topic settings; only a stream named kafka_... Uses them."""
     return TopicSettings(
-        # docker-compose.yml sets KAFKA_BOOTSTRAP for the spark container
+        # docker-compose.yml sets KAFKA_BOOTSTRAP for the Spark container
         bootstrap=_text("KAFKA_BOOTSTRAP", "redpanda:9092"),
         topic=_text("KAFKA_TOPIC", "shopper-events"),
-        # about the lines of the 50 files a folder batch may take, so batches are alike
+        # About the lines of the 50 files a folder batch may take, so batches are alike
         max_offsets_per_trigger=_whole_number("MAX_OFFSETS_PER_TRIGGER", 5000),
-        # a stream name, so held to the same plain form; empty means "not resuming"
+        # A stream name, so held to the same plain form; empty means "not resuming"
         resume_from=_plain_name("RESUME_FROM", "") if _text("RESUME_FROM", "") else "",
     )

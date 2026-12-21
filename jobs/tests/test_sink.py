@@ -1,4 +1,4 @@
-"""tests that writing a batch twice changes nothing; they run in the container on postgresql."""
+"""Tests that writing a batch twice changes nothing; they run in the container on PostgreSQL."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ pytestmark = [pytest.mark.container, pytest.mark.usefixtures("test_schema")]
 
 
 def scalar(query: bytes) -> object:
-    """run a query that returns one value."""
+    """Run a query that returns one value."""
     with connect() as conn:
         row = conn.execute(query).fetchone()
     assert row is not None
@@ -20,7 +20,7 @@ def scalar(query: bytes) -> object:
 
 
 def totals() -> tuple[object, ...]:
-    """events, scoreboard purchases and quarantine rows, to compare before and after."""
+    """Events, scoreboard purchases and quarantine rows, to compare before and after."""
     return (
         scalar(b"SELECT count(*) FROM events"),
         scalar(b"SELECT coalesce(sum(purchase_count), 0) FROM scoreboard_v3"),
@@ -32,14 +32,14 @@ TWO_PURCHASES = [stage_row(), stage_row(event_id="e-2", row_hash="content-2")]
 
 
 def test_a_replayed_batch_is_skipped() -> None:
-    """spark handing the same batch over again, after a crash, adds nothing."""
+    """Spark handing the same batch over again, after a crash, adds nothing."""
     write_batch(TWO_PURCHASES, 0, STREAM)
     write_batch(TWO_PURCHASES, 0, STREAM)
     assert totals() == (2, 2, 0)
 
 
 def test_a_reupload_under_new_names_adds_nothing() -> None:
-    """the same rows in new files get a new batch id; the key stops them, scoreboard included."""
+    """The same rows in new files get a new batch id; the key stops them, scoreboard included."""
     write_batch(TWO_PURCHASES, 0, STREAM)
     new_name = "events_000099_x.csv"
     reupload = [
@@ -53,14 +53,14 @@ def test_a_reupload_under_new_names_adds_nothing() -> None:
 
 
 def test_an_old_id_on_a_new_event_is_kept() -> None:
-    """a later run reusing an old event_id for a different event adds that event."""
+    """A later run reusing an old event_id for a different event adds that event."""
     write_batch([stage_row()], 0, STREAM)
     write_batch([stage_row(file_name="events_000500_x.csv", row_hash="content-9")], 1, STREAM)
     assert totals() == (2, 2, 0)
 
 
 def test_a_resent_copy_is_quarantined() -> None:
-    """an old id carrying a copy of another event's content is not counted twice."""
+    """An old id carrying a copy of another event's content is not counted twice."""
     write_batch([stage_row()], 0, STREAM)
     later = "events_000002_x.csv"
     write_batch(
@@ -76,7 +76,7 @@ def test_a_resent_copy_is_quarantined() -> None:
 
 
 def test_a_reupload_of_a_resent_copy_adds_nothing() -> None:
-    """the same file under a new name keeps the same row and quarantines the same copy."""
+    """The same file under a new name keeps the same row and quarantines the same copy."""
     write_batch([stage_row()], 0, STREAM)
     for batch_id, name in enumerate(("events_000002_x.csv", "events_000099_x.csv"), start=1):
         copy_and_twin = [
@@ -88,9 +88,9 @@ def test_a_reupload_of_a_resent_copy_adds_nothing() -> None:
 
 
 def test_an_exact_copy_of_a_resent_copy_is_quarantined_too() -> None:
-    """a row, its exact copy and a re-sent twin in one file: the copy follows its row.
+    """A row, its exact copy and a re-sent twin in one file: the copy follows its row.
 
-    found live in batch 456 (file events_000961): the re-sent rule kept the twin and
+    Found live in batch 456 (file events_000961): the re-sent rule kept the twin and
     quarantined the row, and the row's exact copy was left with no outcome.
     """
     write_batch(
@@ -114,13 +114,13 @@ def test_an_exact_copy_of_a_resent_copy_is_quarantined_too() -> None:
 
 
 def test_same_content_under_fresh_ids_is_kept() -> None:
-    """two genuine events can say the same thing, such as two views in one second."""
+    """Two genuine events can say the same thing, such as two views in one second."""
     write_batch([stage_row(), stage_row(event_id="e-2")], 0, STREAM)
     assert totals() == (2, 2, 0)
 
 
 def test_every_line_of_a_file_is_accounted_for() -> None:
-    """header, written, duplicate and quarantined lines add up to the lines in the file."""
+    """Header, written, duplicate and quarantined lines add up to the lines in the file."""
     batch = [
         stage_row(is_header="true", event_id="event_id"),
         stage_row(),
@@ -136,7 +136,7 @@ def test_every_line_of_a_file_is_accounted_for() -> None:
 
 
 def test_a_batch_split_over_two_micro_batches_is_recorded_once() -> None:
-    """on a topic one feed batch can arrive in two parts; its file row adds both parts up."""
+    """On a topic one feed batch can arrive in two parts; its file row adds both parts up."""
     write_batch([stage_row()], 0, STREAM)
     write_batch([stage_row(event_id="e-2", row_hash="content-2")], 1, STREAM)
     with connect() as conn:

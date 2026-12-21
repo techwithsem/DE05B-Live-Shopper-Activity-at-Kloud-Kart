@@ -1,6 +1,6 @@
-"""tests for where a topic stream has read up to.
+"""Tests for where a topic stream has read up to.
 
-spark's plan, the copy kept in the database with every batch, and a new stream that resumes
+Spark's plan, the copy kept in the database with every batch, and a new stream that resumes
 where an old one stopped.
 """
 
@@ -29,20 +29,20 @@ WHERE stream_name = %(stream)s ORDER BY topic_partition
 
 
 def positions_of(stream: str) -> list[tuple[int, int, int]]:
-    """the recorded (partition, next offset, batch) rows of one stream."""
+    """The recorded (partition, next offset, batch) rows of one stream."""
     with connect() as conn:
         rows = conn.execute(POSITIONS, {"stream": stream}).fetchall()
     return [(int(partition), int(offset), int(batch)) for partition, offset, batch in rows]
 
 
 def test_a_topic_plan_gives_every_partition_in_order(tmp_path: Path) -> None:
-    """the end of a topic batch is read from spark's plan, one position per partition."""
+    """The end of a topic batch is read from Spark's plan, one position per partition."""
     write_plan(tmp_path, 7, '{"shopper-events":{"2":4124,"0":4313,"1":4184}}')
     assert planned_offsets(tmp_path, 7) == [(TOPIC, 0, 4313), (TOPIC, 1, 4184), (TOPIC, 2, 4124)]
 
 
 def test_a_folder_plan_is_refused_not_misread(tmp_path: Path) -> None:
-    """a folder stream's plan holds a file log number, which stops loudly."""
+    """A folder stream's plan holds a file log number, which stops loudly."""
     write_plan(tmp_path, 3, '{"logOffset":3}')
     with pytest.raises(ValueError, match="holds no topic position"):
         planned_offsets(tmp_path, 3)
@@ -51,13 +51,13 @@ def test_a_folder_plan_is_refused_not_misread(tmp_path: Path) -> None:
 @pytest.mark.container
 @pytest.mark.usefixtures("test_schema")
 def test_each_batch_moves_the_position_and_never_back() -> None:
-    """the position moves with the batch that read up to it; a replay changes nothing."""
+    """The position moves with the batch that read up to it; a replay changes nothing."""
     write_batch([stage_row()], 0, "kafka_t", positions=[(TOPIC, 0, 5), (TOPIC, 1, 7)])
     second = [stage_row(event_id="e-2", row_hash="content-2")]
     write_batch(second, 1, "kafka_t", positions=[(TOPIC, 0, 9)])
-    # spark replays batch 0 after a crash: the claim skips it before anything moves
+    # Spark replays batch 0 after a crash: the claim skips it before anything moves
     write_batch([stage_row()], 0, "kafka_t", positions=[(TOPIC, 0, 5)])
-    # a position behind the recorded one never moves it back
+    # A position behind the recorded one never moves it back
     third = [stage_row(event_id="e-3", row_hash="content-3")]
     write_batch(third, 2, "kafka_t", positions=[(TOPIC, 0, 4)])
     assert positions_of("kafka_t") == [(0, 9, 2), (1, 7, 0)]
@@ -66,7 +66,7 @@ def test_each_batch_moves_the_position_and_never_back() -> None:
 @pytest.mark.container
 @pytest.mark.usefixtures("test_schema")
 def test_a_folder_batch_records_no_position() -> None:
-    """only a stream that reads the topic has a position to keep."""
+    """Only a stream that reads the topic has a position to keep."""
     write_batch([stage_row()], 0, "events_t")
     assert positions_of("events_t") == []
 
@@ -74,7 +74,7 @@ def test_a_folder_batch_records_no_position() -> None:
 @pytest.mark.container
 @pytest.mark.usefixtures("test_schema")
 def test_a_new_stream_resumes_where_the_old_one_stopped() -> None:
-    """spark gets the old stream's position, and the new stream's start is recorded at once."""
+    """Spark gets the old stream's position, and the new stream's start is recorded at once."""
     write_batch([stage_row()], 0, "kafka_old", positions=[(TOPIC, 0, 5), (TOPIC, 1, 7)])
     start = resume_position("kafka_new", "kafka_old")
     assert json.loads(start) == {TOPIC: {"0": 5, "1": 7}}
@@ -84,7 +84,7 @@ def test_a_new_stream_resumes_where_the_old_one_stopped() -> None:
 @pytest.mark.container
 @pytest.mark.usefixtures("test_schema")
 def test_a_stream_that_has_a_position_keeps_it() -> None:
-    """a restart with RESUME_FROM still set leaves the stream's own position alone."""
+    """A restart with RESUME_FROM still set leaves the stream's own position alone."""
     write_batch([stage_row()], 0, "kafka_old", positions=[(TOPIC, 0, 5)])
     own = [stage_row(event_id="e-2", row_hash="content-2")]
     write_batch(own, 0, "kafka_new", positions=[(TOPIC, 0, 8)])
@@ -95,7 +95,7 @@ def test_a_stream_that_has_a_position_keeps_it() -> None:
 @pytest.mark.container
 @pytest.mark.usefixtures("test_schema")
 def test_resuming_from_a_stream_with_no_position_stops_loudly() -> None:
-    """a mistyped RESUME_FROM must not quietly start from the oldest message instead."""
+    """A mistyped RESUME_FROM must not quietly start from the oldest message instead."""
     with pytest.raises(ValueError, match="RESUME_FROM=kafka_typo"):
         resume_position("kafka_new", "kafka_typo")
     assert positions_of("kafka_new") == []

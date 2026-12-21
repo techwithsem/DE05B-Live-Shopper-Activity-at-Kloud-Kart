@@ -1,4 +1,4 @@
-"""small feed files for the tests of the scripts that read the landing folder."""
+"""Small feed files for the tests of the scripts that read the landing folder."""
 
 from __future__ import annotations
 
@@ -14,12 +14,13 @@ VIEW = "e-{n},2026-12-20 10:00:{n:02d},s-{n},c-1,9001,Fashion,view,1,25.00,GHS,i
 
 
 def write_feed_file(folder: Path, name: str, events: int, first: int = 1) -> Path:
-    """write a feed file with a header and clean view events numbered from first.
+    """Write a feed file with a header and clean view events numbered from first.
 
-    give each file of a test its own numbers, or its events are repeats of the other's.
+    Each file in a test needs its own range of numbers (a different first). Otherwise its
+    events repeat another file's, and the sink counts them as duplicates.
 
     Returns:
-        the path of the file written.
+        The path of the file written.
     """
     lines = [HEADER] + [VIEW.format(n=n) for n in range(first, first + events)]
     path = folder / name

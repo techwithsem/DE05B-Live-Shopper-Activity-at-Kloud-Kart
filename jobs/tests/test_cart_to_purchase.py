@@ -1,4 +1,4 @@
-"""tests for nana's "carts but no checkouts" view; they run in the container on postgresql."""
+"""Tests for Nana's "carts but no checkouts" view; they run in the container on PostgreSQL."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from kloudkart.db import connect
 
 pytestmark = [pytest.mark.container, pytest.mark.usefixtures("test_schema")]
 
-# an hour ago every category converted 40 of 100 cart adds; the last 5 minutes differ.
-# fashion is split over two devices, so the view must add devices up per category
+# An hour ago every category converted 40 of 100 cart adds; the last 5 minutes differ.
+# Fashion is split over two devices, so the view must add devices up per category
 SCOREBOARD = b"""
 INSERT INTO scoreboard_v3 (event_minute, category, device, cart_add_count, purchase_count)
 VALUES
@@ -31,7 +31,7 @@ ORDER BY category
 
 
 def test_flags_only_a_real_drop() -> None:
-    """a drop to a quarter of normal is flagged; normal, or too few cart adds, is not."""
+    """A drop to a quarter of normal is flagged; normal, or too few cart adds, is not."""
     with connect() as conn:
         conn.execute(SCOREBOARD)
         rows = {row[0]: row[1:] for row in conn.execute(FLAGS)}

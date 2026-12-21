@@ -1,5 +1,5 @@
-# every checker runs from the local .venv, so nothing extra is downloaded.
-# run them all by hand with: .venv\Scripts\pre-commit.exe run --all-files
+# Every checker runs from the local .venv, so nothing extra is downloaded.
+# Run them all by hand with: .venv\Scripts\pre-commit.exe run --all-files
 exclude: ^resources Module 05/
 
 repos:
@@ -36,7 +36,7 @@ repos:
         language: system
         types: [python]
       - id: xenon
-        name: xenon complexity (every function grade b or better)
+        name: xenon complexity (every function grade B or better)
         entry: >-
           ./.venv/Scripts/python.exe -m xenon
           --max-absolute B --max-modules A --max-average A jobs tools
@@ -44,7 +44,7 @@ repos:
         pass_filenames: false
         types: [python]
       - id: sqlfluff
-        name: sqlfluff (postgres)
+        name: sqlfluff (PostgreSQL)
         entry: ./.venv/Scripts/python.exe -m sqlfluff lint
         language: system
         types: [sql]
@@ -53,7 +53,7 @@ repos:
         entry: ./.venv/Scripts/python.exe -m detect_secrets.pre_commit_hook
         language: system
       - id: pytest
-        name: pytest (host tests; spark and database tests run in the container)
+        name: pytest (host tests; Spark and database tests run in the container)
         entry: ./.venv/Scripts/python.exe -m pytest -q
         language: system
         pass_filenames: false

@@ -1,12 +1,12 @@
-"""write one micro-batch to postgresql, so that applying it twice changes nothing.
+"""Write one micro-batch to PostgreSQL, so that applying it twice changes nothing.
 
-two protections work together (reading chapter 17.1):
-- the batch claim stops a batch that spark replays after a crash from being applied twice;
-- the event key, event_id plus a fingerprint of the content, stops the same events
+Two protections work together (reading chapter 17.1):
+- The batch claim stops a batch that Spark replays after a crash from being applied twice;
+- The event key, event_id plus a fingerprint of the content, stops the same events
   arriving in new files (a re-upload) from being added twice. event_id alone is not
   enough: a later generator run reuses old ids for different events (data findings).
-the scoreboard only ever moves by the events that were really new.
-everything below happens in one transaction: either all of a batch lands, or none of it.
+The scoreboard only ever moves by the events that were really new.
+Everything below happens in one transaction: either all of a batch lands, or none of it.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 LOG = logging.getLogger(__name__)
 
-# the columns spark hands over, in this order, with their types in the stage table
+# The columns Spark hands over, in this order, with their types in the stage table
 STAGE_COLUMNS = (
     ("file_name", "text NOT NULL"),
     ("landed_at", "timestamptz NOT NULL"),
@@ -51,7 +51,7 @@ STAGE_COLUMNS = (
 STAGE_COLUMN_NAMES = tuple(name for name, _ in STAGE_COLUMNS)
 
 Row = Sequence[str | None]
-# a topic batch's end in one partition: (topic, partition, next offset to read)
+# A topic batch's end in one partition: (topic, partition, next offset to read)
 Position = tuple[str, int, int]
 
 CLAIM_BATCH = """
@@ -61,14 +61,14 @@ ON CONFLICT (stream_name, batch_id) DO NOTHING
 RETURNING batch_id
 """
 
-# each row of the stage table ends with one outcome: header, written, duplicate or quarantined
+# Each row of the stage table ends with one outcome: header, written, duplicate or quarantined
 MARK_REJECTED = """
 UPDATE stage
 SET outcome = CASE WHEN is_header THEN 'header' ELSE 'quarantined' END
 WHERE is_header OR reason IS NOT NULL
 """
 
-# within the batch, the first copy of each event goes forward; exact copies wait
+# Within the batch, the first copy of each event goes forward; exact copies wait
 MARK_REPEATS = """
 UPDATE stage SET outcome = 'repeat'
 WHERE outcome IS NULL
@@ -80,10 +80,10 @@ WHERE outcome IS NULL
   )
 """
 
-# a re-sent copy repeats the content of another row in its own file, under an id already
-# used for other content (data findings). in each such group one row is kept: the one
+# A re-sent copy repeats the content of another row in its own file, under an id already
+# used for other content (data findings). In each such group one row is kept: the one
 # already stored if there is one, else one with a fresh id, else the first; the rest are
-# quarantined. a new event that only reuses an old id has content of its own, so it is kept.
+# quarantined. A new event that only reuses an old id has content of its own, so it is kept.
 MARK_RESENT = """
 WITH candidates AS (
     SELECT
@@ -127,7 +127,7 @@ FROM members
 WHERE stage.stage_id = members.stage_id AND members.stage_id NOT IN (SELECT stage_id FROM keepers)
 """
 
-# an exact copy waiting behind a row that was just quarantined as a re-sent copy is that
+# An exact copy waiting behind a row that was just quarantined as a re-sent copy is that
 # same re-sent copy, so it gets the same outcome (found live in batch 456, data findings)
 MARK_COPIES_OF_RESENT = """
 UPDATE stage
@@ -143,7 +143,7 @@ WHERE
     )
 """
 
-# the key decides: only events postgresql has never seen come back from returning
+# The key decides: only events PostgreSQL has never seen come back from returning
 INSERT_EVENTS = """
 WITH new_events AS (
     INSERT INTO events (
@@ -168,7 +168,7 @@ WHERE
     AND stage.outcome IS NULL
 """
 
-# whatever is left is already stored under the same key: a true duplicate
+# Whatever is left is already stored under the same key: a true duplicate
 MARK_DUPLICATES = """
 UPDATE stage
 SET outcome = 'duplicate'
@@ -191,9 +191,9 @@ WHERE outcome = 'quarantined'
 """
 
 # clock_timestamp() is read just before the commit, when the rows become queryable.
-# a file name met again adds to its row instead of failing the batch: on a topic one batch
+# A file name met again adds to its row instead of failing the batch: on a topic one batch
 # of the feed can be split over two micro-batches, and a re-upload re-sends the same batch
-# names. a file read twice still cannot hide, because the reconciliation compares these
+# names. A file read twice still cannot hide, because the reconciliation compares these
 # totals with the lines at the source.
 RECORD_FILES = """
 INSERT INTO processed_files (
@@ -224,7 +224,7 @@ ON CONFLICT (stream_name, file_name) DO UPDATE SET
     quarantined_count = processed_files.quarantined_count + excluded.quarantined_count
 """
 
-# where a topic stream has read up to, moved in the batch's own transaction, so the
+# Where a topic stream has read up to, moved in the batch's own transaction, so the
 # recorded position is never ahead of, or behind, what the tables hold. greatest() keeps
 # it from moving back, which a replayed batch could otherwise try.
 RECORD_POSITION = """
@@ -242,12 +242,12 @@ SELECT outcome, count(*) FROM stage GROUP BY outcome ORDER BY outcome
 
 
 def _column_list() -> sql.Composed:
-    """the stage column names, safely quoted, for create table and copy."""
+    """The stage column names, safely quoted, for create table and copy."""
     return sql.SQL(", ").join(sql.Identifier(name) for name in STAGE_COLUMN_NAMES)
 
 
 def _load_stage(cur: Cursor[TupleRow], rows: Sequence[Row]) -> None:
-    """copy the batch into a temporary table that disappears at commit."""
+    """Copy the batch into a temporary table that disappears at commit."""
     columns = sql.SQL(", ").join(
         sql.SQL("{} {}").format(sql.Identifier(name), sql.SQL(kind)) for name, kind in STAGE_COLUMNS
     )
@@ -255,19 +255,19 @@ def _load_stage(cur: Cursor[TupleRow], rows: Sequence[Row]) -> None:
     with cur.copy(sql.SQL("COPY stage ({}) FROM STDIN").format(_column_list())) as copy:
         for row in rows:
             copy.write_row(row)
-    # numbered after the copy, so stage_id follows the order spark handed the rows over
+    # Numbered after the copy, so stage_id follows the order Spark handed the rows over
     cur.execute(
         "ALTER TABLE stage ADD COLUMN stage_id bigint GENERATED ALWAYS AS IDENTITY, "
         "ADD COLUMN outcome text"
     )
-    # the re-sent check looks rows up by id; without this it slows down with the square of
+    # The re-sent check looks rows up by id; without this it slows down with the square of
     # the batch size
     cur.execute("CREATE INDEX ON stage (event_id)")
     cur.execute("ANALYZE stage")
 
 
 def _sort_rows(cur: Cursor[TupleRow], params: dict[str, object]) -> None:
-    """give every staged row exactly one outcome, writing the new events on the way."""
+    """Give every staged row exactly one outcome, writing the new events on the way."""
     cur.execute(MARK_REJECTED)
     cur.execute(MARK_REPEATS)
     cur.execute(MARK_RESENT)
@@ -276,7 +276,7 @@ def _sort_rows(cur: Cursor[TupleRow], params: dict[str, object]) -> None:
     cur.execute(MARK_DUPLICATES)
     unsorted = cur.execute(COUNT_UNSORTED).fetchone()
     if unsorted is None or unsorted[0] != 0:
-        # stop loudly: the transaction rolls back and spark retries the batch on restart
+        # Stop loudly: the transaction rolls back and Spark retries the batch on restart
         msg = f"batch {params['batch']}: some rows have no outcome ({unsorted})"
         raise RuntimeError(msg)
 
@@ -288,9 +288,9 @@ def write_batch(
     scoreboard_table: str = DEFAULT_TABLE,
     positions: Sequence[Position] = (),
 ) -> None:
-    """apply one micro-batch in a single transaction, or skip it if it was applied before.
+    """Apply one micro-batch in a single transaction, or skip it if it was applied before.
 
-    positions is where a topic batch ends in each partition; a folder batch has none.
+    Positions is where a topic batch ends in each partition; a folder batch has none.
     """
     if not rows:
         return

@@ -1,12 +1,12 @@
-# additions to the course's docker-compose.yml, which stays as shipped.
-# docker compose reads this file on top of docker-compose.yml by itself.
+# Additions to the course's docker-compose.yml, which stays as shipped.
+# Docker Compose reads this file on top of docker-compose.yml by itself.
 #
-# the freshness alert as a service: docker starts it with the alerts profile and starts it
+# The freshness alert as a service: Docker starts it with the alerts profile and starts it
 # again if it crashes or the machine reboots, so nobody has to keep a terminal open.
 #   docker compose --profile alerts up -d
 #
-# its image is the lab's spark image plus kafka-python (alert/Dockerfile), so it can also
-# watch a stream that reads the topic. build the spark image first, as the lab's setup does.
+# Its image is the lab's Spark image plus kafka-python (alert/Dockerfile), so it can also
+# watch a stream that reads the topic. Build the Spark image first, as the lab's setup does.
 services:
   freshness_alert:
     build: ./alert
@@ -18,7 +18,7 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
-    # its own small share, so it never takes spark's 2 cpus (adr 05)
+    # Its own small share, so it never takes Spark's 2 CPUs (ADR 05)
     cpus: 0.25
     mem_limit: 256m
     environment:
@@ -34,6 +34,6 @@ services:
       SMTP_PORT: "1025"
     command: ["python3", "/opt/kloudkart/jobs/freshness_alert.py"]
     volumes:
-      # read only: the alert only looks at the folder and the tables
+      # Read only: the alert only looks at the folder and the tables
       - ${LANDING_DIR:-./landing}:/opt/kloudkart/landing:ro
       - ./jobs:/opt/kloudkart/jobs:ro

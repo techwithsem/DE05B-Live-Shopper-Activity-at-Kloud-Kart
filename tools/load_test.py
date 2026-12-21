@@ -1,13 +1,13 @@
-"""one load-test step: drive the feed at a fixed rate, then report what the job under test did.
+"""One load-test step: drive the feed at a fixed rate, then report what the job under test did.
 
-it runs the course's generator at a target rate, samples the cpu and memory of the container
+It runs the course's generator at a target rate, samples the CPU and memory of the container
 under test every 5 s, waits for the last files to be processed, and prints the rate achieved,
-the landed-to-queryable latency (jobs/latency.py) and the cpu and memory used.
+the landed-to-queryable latency (jobs/latency.py) and the CPU and memory used.
 
-run it on the host, from the project folder, with the job under test already running:
+Run it on the host, from the project folder, with the job under test already running:
     .venv/Scripts/python.exe tools/load_test.py <stream> <container> <rate> <minutes>
         [--flash-sale]
-a 5-minute step at 79 events per second, for instance:
+A 5-minute step at 79 events per second, for instance:
     .venv/Scripts/python.exe tools/load_test.py events_v3 de05b-spark-1 79 5
 """
 
@@ -17,7 +17,7 @@ import argparse
 import re
 import shutil
 
-# docker and the generator are started with fixed argument lists and never through a shell
+# Docker and the generator are started with fixed argument lists and never through a shell
 import subprocess  # noqa: S404  # nosec B404
 import sys
 import threading
@@ -30,23 +30,23 @@ ROOT = Path(__file__).resolve().parent.parent
 GENERATOR = ROOT / "resources Module 05" / "resources Module 5B" / "event_generator.py"
 LOGS = ROOT / "logs"
 
-# docker breaks when c: fills up (lab 05a), so refuse to start with less free space than this
+# Docker breaks when c: fills up (lab 05a), so refuse to start with less free space than this
 MIN_FREE_MB = 900
 SAMPLE_SECONDS = 5
-# the last files need a batch or two; measuring at once would leave them out
+# The last files need a batch or two; measuring at once would leave them out
 SETTLE_SECONDS = 30
 CPUS = 2
 MEMORY_MIB = 4096
 
 RATE_LINE = re.compile(r"achieved .*events/s against a target of [0-9.]*")
-# docker prints memory as, for example, "1.1GiB / 4GiB"; the first number is what is used
+# Docker prints memory as, for example, "1.1GiB / 4GiB"; the first number is what is used
 MEMORY_USED = re.compile(r"([0-9.]+)\s*(GiB|MiB|KiB|B)\b")
 MIB_PER_UNIT = {"GiB": 1024.0, "MiB": 1.0, "KiB": 1 / 1024, "B": 1 / (1024 * 1024)}
 
 
 @dataclass(frozen=True)
 class Step:
-    """one load-test step, as given on the command line."""
+    """One load-test step, as given on the command line."""
 
     stream: str
     container: str
@@ -56,13 +56,13 @@ class Step:
 
     @property
     def name(self) -> str:
-        """the step's name in log file names, for example events_v3_rate79_flash."""
+        """The step's name in log file names, for example events_v3_rate79_flash."""
         suffix = "_flash" if self.flash_sale else ""
         return f"{self.stream}_rate{self.rate:g}{suffix}"
 
 
 def parse_args(argv: list[str]) -> Step:
-    """read the step from the command line."""
+    """Read the step from the command line."""
     parser = argparse.ArgumentParser(description="one load-test step against a running job")
     parser.add_argument("stream", help="stream name of the job under test, e.g. events_v3")
     parser.add_argument("container", help="container to sample, e.g. de05b-spark-1")
@@ -74,7 +74,7 @@ def parse_args(argv: list[str]) -> Step:
 
 
 def refuse_when_disk_is_low() -> None:
-    """stop before starting when the project's drive is nearly full."""
+    """Stop before starting when the project's drive is nearly full."""
     free_mb = shutil.disk_usage(ROOT.anchor).free // (1024 * 1024)
     if free_mb < MIN_FREE_MB:
         msg = f"only {free_mb} MB free on {ROOT.anchor}, not starting"
@@ -82,7 +82,7 @@ def refuse_when_disk_is_low() -> None:
 
 
 def read_cohort() -> str:
-    """the cohort name from .env; nothing else is taken from that file, and nothing printed."""
+    """The cohort name from .env; nothing else is taken from that file, and nothing printed."""
     for line in (ROOT / ".env").read_text(encoding="utf-8").splitlines():
         key, _, value = line.partition("=")
         if key.strip() == "COHORT" and value.strip():
@@ -92,7 +92,7 @@ def read_cohort() -> str:
 
 
 def find_docker() -> str:
-    """the full path of the docker command, so no partial path is ever run."""
+    """The full path of the Docker command, so no partial path is ever run."""
     path = shutil.which("docker")
     if path is None:
         msg = "docker is not on the PATH"
@@ -101,12 +101,12 @@ def find_docker() -> str:
 
 
 def utc_now() -> str:
-    """the time now in utc, in the form latency.py reads, e.g. 2026-12-20T15:01:00Z."""
+    """The time now in UTC, in the form latency.py reads, e.g. 2026-12-20T15:01:00Z."""
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def sample_stats(docker: str, container: str, stats_file: Path, stop: threading.Event) -> None:
-    """append the container's cpu and memory to stats_file every 5 s until stop is set."""
+    """Append the container's CPU and memory to stats_file every 5 s until stop is set."""
     command = [docker, "stats", "--no-stream", "--format", "{{.CPUPerc}},{{.MemUsage}}"]
     with stats_file.open("w", encoding="utf-8") as out:
         while not stop.is_set():
@@ -119,7 +119,7 @@ def sample_stats(docker: str, container: str, stats_file: Path, stop: threading.
 
 
 def run_generator(step: Step, cohort: str, log_file: Path) -> None:
-    """drive the course's generator at the step's rate; its output goes to log_file."""
+    """Drive the course's generator at the step's rate; its output goes to log_file."""
     command = [
         sys.executable,
         "-u",
@@ -142,7 +142,7 @@ def run_generator(step: Step, cohort: str, log_file: Path) -> None:
 
 
 def mebibytes(memory: str) -> float:
-    """the memory in use from docker's "used / limit" text, in mib."""
+    """The memory in use from Docker's "used / limit" text, in mib."""
     found = MEMORY_USED.match(memory.strip())
     if found is None:
         msg = f"cannot read a memory value from {memory!r}"
@@ -151,12 +151,12 @@ def mebibytes(memory: str) -> float:
 
 
 def summarise(stats_file: Path) -> str:
-    """mean and peak cpu, in cpus, and peak memory, from the samples taken during the step."""
+    """Mean and peak CPU, in CPUs, and peak memory, from the samples taken during the step."""
     cpus: list[float] = []
     memory: list[float] = []
     for line in stats_file.read_text(encoding="utf-8").splitlines():
         _, cpu, used = line.split(",", 2)
-        # docker reports cpu as a share of one cpu: 150% is one and a half cpus
+        # Docker reports CPU as a share of one CPU: 150% is one and a half CPUs
         cpus.append(float(cpu.rstrip("%")) / 100)
         memory.append(mebibytes(used))
     if not cpus:
@@ -170,13 +170,13 @@ def summarise(stats_file: Path) -> str:
 
 
 def rate_achieved(log_file: Path) -> str:
-    """the generator's own line saying which rate it reached."""
+    """The generator's own line saying which rate it reached."""
     found = RATE_LINE.search(log_file.read_text(encoding="utf-8"))
     return found.group(0) if found else f"no rate line in {log_file}"
 
 
 def main(argv: list[str]) -> int:
-    """run one step and print its report."""
+    """Run one step and print its report."""
     step = parse_args(argv)
     refuse_when_disk_is_low()
     cohort = read_cohort()

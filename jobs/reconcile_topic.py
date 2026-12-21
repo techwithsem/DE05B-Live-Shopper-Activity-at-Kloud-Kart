@@ -1,12 +1,12 @@
-"""check a topic stream the way reconcile.py checks a folder stream, against the topic.
+"""Check a topic stream the way reconcile.py checks a folder stream, against the topic.
 
-it reads every message the broker still keeps, counts them per batch, and hands the counts
-to the same checks reconcile.py runs on the files on disk. run it in the container with
-spark, because the kafka reader is spark's:
+It reads every message the broker still keeps, counts them per batch, and hands the counts
+to the same checks reconcile.py runs on the files on disk. Run it in the container with
+Spark, because the Kafka reader is Spark's:
     docker compose exec -e STREAM_NAME=kafka_v1 -e PGDATABASE=kloudkart_kafka spark spark-submit
         --master "local[2]" /opt/kloudkart/jobs/reconcile_topic.py --all
-(one command, split here to fit.)
-the count is only complete while the broker still keeps every message (retention, adr 06).
+(One command, split here to fit.)
+The count is only complete while the broker still keeps every message (retention, ADR 06).
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 
 def messages_on_topic(spark: SparkSession, topic: TopicSettings) -> dict[str, int]:
-    """every batch on the topic, from the oldest kept message to the newest, with its size."""
+    """Every batch on the topic, from the oldest kept message to the newest, with its size."""
     counts = (
         spark.read.format("kafka")
         .options(**topic_options(topic))
@@ -41,7 +41,7 @@ def messages_on_topic(spark: SparkSession, topic: TopicSettings) -> dict[str, in
 
 
 def main(argv: list[str]) -> int:
-    """reconcile one or more topic streams against the messages on the topic."""
+    """Reconcile one or more topic streams against the messages on the topic."""
     settings = load_settings()
     if settings.source != "kafka":
         sys.stderr.write(

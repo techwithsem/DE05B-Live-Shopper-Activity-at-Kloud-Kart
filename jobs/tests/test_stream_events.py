@@ -1,6 +1,6 @@
-"""tests for the streaming job: its start-up guard, its stop file and a whole run.
+"""Tests for the streaming job: its start-up guard, its stop file and a whole run.
 
-they run in the container, where spark and postgresql are.
+They run in the container, where Spark and PostgreSQL are.
 """
 
 from __future__ import annotations
@@ -32,20 +32,20 @@ EVENTS_WRITTEN = "SELECT count(*) FROM events WHERE stream_name = %(stream)s"
 
 @pytest.fixture(name="checkpoints")
 def fixture_checkpoints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """an empty checkpoint folder for the test stream."""
+    """An empty checkpoint folder for the test stream."""
     monkeypatch.setenv("CHECKPOINT_DIR", str(tmp_path))
     monkeypatch.setenv("STREAM_NAME", STREAM)
     return tmp_path / STREAM
 
 
 def test_a_brand_new_stream_may_start(checkpoints: Path) -> None:
-    """no checkpoint and no history: a normal first start."""
+    """No checkpoint and no history: a normal first start."""
     assert not checkpoints.exists()
     refuse_stale_checkpoint(load_settings())
 
 
 def plan(checkpoints: Path, *batch_ids: int) -> None:
-    """write offset files, as spark does when it plans a batch."""
+    """Write offset files, as Spark does when it plans a batch."""
     offsets = checkpoints / "offsets"
     offsets.mkdir(parents=True, exist_ok=True)
     for batch_id in batch_ids:
@@ -53,14 +53,14 @@ def plan(checkpoints: Path, *batch_ids: int) -> None:
 
 
 def test_a_stream_with_its_checkpoint_may_start(checkpoints: Path) -> None:
-    """claims and plans agree: a normal restart."""
+    """Claims and plans agree: a normal restart."""
     write_batch([stage_row()], 0, STREAM)
     plan(checkpoints, 0)
     refuse_stale_checkpoint(load_settings())
 
 
 def test_a_batch_planned_but_not_claimed_may_start(checkpoints: Path) -> None:
-    """a crash before the claim: spark runs the planned batch again, which is the point."""
+    """A crash before the claim: Spark runs the planned batch again, which is the point."""
     write_batch([stage_row()], 0, STREAM)
     plan(checkpoints, 0, 1)
     refuse_stale_checkpoint(load_settings())
@@ -68,14 +68,14 @@ def test_a_batch_planned_but_not_claimed_may_start(checkpoints: Path) -> None:
 
 @pytest.mark.usefixtures("checkpoints")
 def test_a_lost_checkpoint_stops_the_job() -> None:
-    """history in the database but no checkpoint: new batches would be skipped, so stop."""
+    """History in the database but no checkpoint: new batches would be skipped, so stop."""
     write_batch([stage_row()], 0, STREAM)
     with pytest.raises(RuntimeError, match="only reaches batch -1"):
         refuse_stale_checkpoint(load_settings())
 
 
 def test_an_old_copy_of_the_checkpoint_stops_the_job(checkpoints: Path) -> None:
-    """a checkpoint restored from an old copy is behind the claims, so stop."""
+    """A checkpoint restored from an old copy is behind the claims, so stop."""
     write_batch([stage_row()], 0, STREAM)
     write_batch([stage_row(file_name="events_000002_x.csv", row_hash="h-2")], 1, STREAM)
     plan(checkpoints, 0)
@@ -84,14 +84,14 @@ def test_an_old_copy_of_the_checkpoint_stops_the_job(checkpoints: Path) -> None:
 
 
 def test_the_stop_file_waits_for_the_running_batch(tmp_path: Path) -> None:
-    """with a batch running the stop waits; between two batches it stops and tidies up."""
+    """With a batch running the stop waits; between two batches it stops and tidies up."""
     stop_file = tmp_path / f"{STREAM}.stop"
     stop_file.touch()
     status = {"isTriggerActive": True}
     waits: list[int] = []
 
     def wait(seconds: int) -> bool:
-        """one wait on the query; the running batch ends during the first."""
+        """One wait on the query; the running batch ends during the first."""
         waits.append(seconds)
         status["isTriggerActive"] = len(waits) < 2
         return False
@@ -105,7 +105,7 @@ def test_the_stop_file_waits_for_the_running_batch(tmp_path: Path) -> None:
 
 
 def test_a_query_that_ends_by_itself_is_left_alone(tmp_path: Path) -> None:
-    """when spark ends the query there is nothing to stop, and no stop file is needed."""
+    """When Spark ends the query there is nothing to stop, and no stop file is needed."""
     query = MagicMock()
     query.awaitTermination.side_effect = [False, False, True]
     run_until_stopped(query, tmp_path / f"{STREAM}.stop")
@@ -114,7 +114,7 @@ def test_a_query_that_ends_by_itself_is_left_alone(tmp_path: Path) -> None:
 
 
 def test_a_failed_query_stops_the_job_loudly(tmp_path: Path) -> None:
-    """a batch that fails ends the query with its error, and the job passes it on."""
+    """A batch that fails ends the query with its error, and the job passes it on."""
     query = MagicMock()
     query.awaitTermination.side_effect = RuntimeError("batch 7 failed")
     with pytest.raises(RuntimeError, match="batch 7 failed"):
@@ -122,27 +122,27 @@ def test_a_failed_query_stops_the_job_loudly(tmp_path: Path) -> None:
 
 
 def archived(archive_dir: Path) -> bool:
-    """true once the first test file is somewhere in the archive."""
+    """True once the first test file is somewhere in the archive."""
     return any(archive_dir.rglob("events_000001_a.csv"))
 
 
 def stop_once_recorded(stop_file: Path, files: int) -> threading.Thread:
-    """watch the database from a second thread; create the stop file once files are in.
+    """Watch the database from a second thread; create the stop file once files are in.
 
-    it gives up after three minutes and creates the stop file anyway, so a failing job
+    It gives up after three minutes and creates the stop file anyway, so a failing job
     fails the test instead of hanging it.
 
     Returns:
-        the running thread.
+        The running thread.
     """
 
     def watch() -> None:
-        """poll the recorded files, then ask the job to stop."""
+        """Poll the recorded files, then ask the job to stop."""
         deadline = time.monotonic() + 180
         with connect() as conn:
             while time.monotonic() < deadline:
                 row = conn.execute(FILES_RECORDED, {"stream": STREAM}).fetchone()
-                # end the read so the next poll sees the job's new commits
+                # End the read so the next poll sees the job's new commits
                 conn.rollback()
                 if row is not None and row[0] >= files:
                     break
@@ -157,7 +157,7 @@ def stop_once_recorded(stop_file: Path, files: int) -> threading.Thread:
 def test_a_whole_run_from_start_to_stop_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """two files in two batches, each written once and archived, then a clean stop."""
+    """Two files in two batches, each written once and archived, then a clean stop."""
     landing = tmp_path / "landing"
     landing.mkdir()
     for name, value in {
@@ -172,7 +172,7 @@ def test_a_whole_run_from_start_to_stop_file(
     write_feed_file(landing, "events_000002_b.csv", 2, first=10)
     settings = load_settings()
     settings.checkpoint_dir.mkdir()
-    # left over from an earlier stop: the job must remove it, or it would stop at once
+    # Left over from an earlier stop: the job must remove it, or it would stop at once
     settings.stop_file.touch()
     watcher = stop_once_recorded(settings.stop_file, files=2)
     stream_events.main()
@@ -182,7 +182,7 @@ def test_a_whole_run_from_start_to_stop_file(
     with connect() as conn:
         events = conn.execute(EVENTS_WRITTEN, {"stream": STREAM}).fetchone()
     assert events == (5,)
-    # spark archives a batch's files when the next batch starts, on a thread of its own,
+    # Spark archives a batch's files when the next batch starts, on a thread of its own,
     # under the file's whole original path inside the archive folder
     deadline = time.monotonic() + 10
     while not archived(settings.archive_dir) and time.monotonic() < deadline:

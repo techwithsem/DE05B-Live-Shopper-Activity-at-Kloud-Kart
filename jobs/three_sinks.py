@@ -1,12 +1,12 @@
-"""the three-sink table from reading chapter 17.1, with this feed's own numbers.
+"""The three-sink table from reading chapter 17.1, with this feed's own numbers.
 
-it loads the same real feed files three ways into a scratch schema, then loads them again
+It loads the same real feed files three ways into a scratch schema, then loads them again
 under new file names (a re-upload), and prints the raw-event and scoreboard totals:
-- plain append: every arriving row is stored and counted;
-- key on the raw table only: the key stops repeated events, but the scoreboard still adds
+- Plain append: every arriving row is stored and counted;
+- Key on the raw table only: the key stops repeated events, but the scoreboard still adds
   every row that arrived;
-- key plus scoreboard from returning: this project's design (sink.write_batch).
-the live tables are never touched; the scratch schema is dropped at the end. run it in the
+- Key plus scoreboard from returning: this project's design (sink.write_batch).
+The live tables are never touched; the scratch schema is dropped at the end. Run it in the
 container with a folder of feed files and how many to use:
     docker compose exec spark python3 /opt/kloudkart/jobs/three_sinks.py <folder> 100
 """
@@ -46,14 +46,14 @@ OUR_SCOREBOARD = "SELECT sum(view_count + cart_add_count + purchase_count) FROM 
 
 
 def file_rows(path: Path, name: str, late_after_minutes: int) -> list[Row]:
-    """every line of one feed file as a stage row, under the file name given."""
+    """Every line of one feed file as a stage row, under the file name given."""
     landed = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
     lines = path.read_text(encoding="utf-8").splitlines()
     return [clean_line(line, name, landed, late_after_minutes) for line in lines]
 
 
 def good_keys(rows: list[Row]) -> list[tuple[str | None, str | None]]:
-    """the (event_id, row_hash) of every row a naive sink would count: not header, not rejected."""
+    """The (event_id, row_hash) of every row a naive sink would count: not header, not rejected."""
     return [
         (row[EVENT_ID], row[ROW_HASH])
         for row in rows
@@ -62,20 +62,20 @@ def good_keys(rows: list[Row]) -> list[tuple[str | None, str | None]]:
 
 
 def load(batches: list[list[Row]], first_batch: int, naive_counts: list[int]) -> None:
-    """send each file to all three sinks; naive_counts gathers the two naive scoreboards."""
+    """Send each file to all three sinks; naive_counts gathers the two naive scoreboards."""
     for offset, rows in enumerate(batches):
         keys = good_keys(rows)
         with connect() as conn, conn.cursor() as cur:
             cur.executemany(APPEND, keys)
             cur.executemany(KEYED, keys)
-        # both naive scoreboards add every row that arrived; that is their whole mistake
+        # Both naive scoreboards add every row that arrived; that is their whole mistake
         naive_counts[0] += len(keys)
         naive_counts[1] += len(keys)
         write_batch(rows, first_batch + offset, STREAM)
 
 
 def totals(naive_counts: list[int]) -> list[tuple[str, int, int]]:
-    """raw rows and scoreboard total for each sink, as (sink, raw, scoreboard)."""
+    """Raw rows and scoreboard total for each sink, as (sink, raw, scoreboard)."""
     with connect() as conn:
         counts = [
             conn.execute(
@@ -96,7 +96,7 @@ def totals(naive_counts: list[int]) -> list[tuple[str, int, int]]:
 def table(
     after_load: list[tuple[str, int, int]], after_reupload: list[tuple[str, int, int]]
 ) -> str:
-    """the result as a markdown table."""
+    """The result as a markdown table."""
     header = (
         "| Sink | Raw after load | Scoreboard after load | Raw after re-upload | "
         "Scoreboard after re-upload |"
@@ -113,7 +113,7 @@ def table(
 
 
 def run(folder: Path, count: int) -> str:
-    """load the files, re-upload them under new names, and return the table."""
+    """Load the files, re-upload them under new names, and return the table."""
     late = load_settings().late_after_minutes
     paths = sorted(folder.glob("events_*.csv"))[:count]
     if not paths:
@@ -131,14 +131,14 @@ def run(folder: Path, count: int) -> str:
 
 
 def main(argv: list[str]) -> int:
-    """run the comparison in a scratch schema that is dropped afterwards."""
+    """Run the comparison in a scratch schema that is dropped afterwards."""
     if len(argv) != 2 or not argv[1].isdigit():  # noqa: PLR2004 - a folder and a count
         sys.stderr.write("usage: three_sinks.py <folder of feed files> <how many files>\n")
         return 2
     schema = f"three_sinks_{secrets.token_hex(4)}"
     with connect() as conn:
         conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
-    # every connection from here on uses the scratch schema, so the live tables are untouched
+    # Every connection from here on uses the scratch schema, so the live tables are untouched
     os.environ["PGOPTIONS"] = f"-c search_path={schema}"
     try:
         create_tables()

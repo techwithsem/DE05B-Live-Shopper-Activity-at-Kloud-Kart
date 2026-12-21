@@ -1,7 +1,7 @@
-"""shared test setup: spark and database tests only run inside the lab's spark container.
+"""Shared test setup: Spark and database tests only run inside the lab's Spark container.
 
-on the host:       .venv/Scripts/python.exe -m pytest
-in the container:  docker compose exec spark python3 -m pytest /opt/kloudkart/jobs/tests
+On the host:       .venv/Scripts/python.exe -m pytest
+In the container:  docker compose exec spark python3 -m pytest /opt/kloudkart/jobs/tests
 """
 
 from __future__ import annotations
@@ -24,12 +24,12 @@ IN_CONTAINER = Path("/opt/spark/bin/spark-submit").exists()
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """register the marker for tests that need the container."""
+    """Register the marker for tests that need the container."""
     config.addinivalue_line("markers", "container: needs spark and postgresql")
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """skip container tests on the host, where there is no spark or database to use."""
+    """Skip container tests on the host, where there is no Spark or database to use."""
     skip = pytest.mark.skip(reason="runs inside the spark container")
     for item in items:
         if "container" in item.keywords and not IN_CONTAINER:
@@ -38,10 +38,10 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 @pytest.fixture(autouse=True)
 def no_live_tables(monkeypatch: pytest.MonkeyPatch) -> None:
-    """point every connection at a schema that does not exist, until test_schema takes over.
+    """Point every connection at a schema that does not exist, until test_schema takes over.
 
-    a test or fixture that reaches the database before test_schema is set up then fails
-    loudly instead of writing into the live tables. on 20 dec 2026 a fixture that ran before
+    A test or fixture that reaches the database before test_schema is set up then fails
+    loudly instead of writing into the live tables. On 20 Dec 2026 a fixture that ran before
     test_schema wrote one test file into the live tables (docs/postmortem.md).
     """
     monkeypatch.setenv("PGOPTIONS", "-c search_path=no_test_schema_yet")
@@ -49,19 +49,19 @@ def no_live_tables(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(scope="session")
 def spark() -> SparkSession:
-    """one small local spark session in utc, shared by every spark test."""
+    """One small local Spark session in UTC, shared by every Spark test."""
     return start_spark("kloudkart-tests")
 
 
 @pytest.fixture
 def test_schema(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
-    """a fresh, empty postgresql schema for one test, dropped afterwards.
+    """A fresh, empty PostgreSQL schema for one test, dropped afterwards.
 
     PGOPTIONS points every new connection at it, so the job's own code is tested unchanged
     and the live tables are never touched.
 
     Yields:
-        the name of the schema.
+        The name of the schema.
     """
     name = f"test_{secrets.token_hex(4)}"
     with connect() as conn:

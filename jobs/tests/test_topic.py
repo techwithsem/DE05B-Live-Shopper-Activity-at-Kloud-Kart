@@ -1,4 +1,4 @@
-"""tests for turning kafka messages into feed lines; they run in the container with spark."""
+"""Tests for turning Kafka messages into feed lines; they run in the container with Spark."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 pytestmark = pytest.mark.container
 
-# the columns spark's kafka reader gives, with the types it gives them
+# The columns Spark's Kafka reader gives, with the types it gives them
 MESSAGE_SCHEMA = (
     "value BINARY, headers ARRAY<STRUCT<key: STRING, value: BINARY>>, "
     "topic STRING, partition INT, timestamp TIMESTAMP"
@@ -33,12 +33,12 @@ LINE = "e-1,2026-12-20 17:59:50,s-1,c-1,9001,Fashion,purchase,2,10.00,GHS,mobile
 
 
 def message(value: bytes | None, headers: list[tuple[str, bytes]]) -> tuple[object, ...]:
-    """one message as spark's kafka reader would hand it over."""
+    """One message as Spark's Kafka reader would hand it over."""
     return (value, headers, "shopper-events", 2, SENT_AT)
 
 
 def test_a_message_becomes_a_feed_line(spark: SparkSession) -> None:
-    """the text, the batch name from the header, and the send time come through."""
+    """The text, the batch name from the header, and the send time come through."""
     rows = spark.createDataFrame(
         [message(LINE.encode(), [("batch_file", b"events_000001_x.csv")])], MESSAGE_SCHEMA
     )
@@ -49,7 +49,7 @@ def test_a_message_becomes_a_feed_line(spark: SparkSession) -> None:
 
 
 def test_missing_header_and_empty_message_are_kept(spark: SparkSession) -> None:
-    """no batch header names the partition instead; an empty message is quarantined."""
+    """No batch header names the partition instead; an empty message is quarantined."""
     rows = spark.createDataFrame([message(None, [])], MESSAGE_SCHEMA)
     lines = rows.select(*message_columns())
     got = clean_lines(lines, 30).collect()[0]
@@ -59,7 +59,7 @@ def test_missing_header_and_empty_message_are_kept(spark: SparkSession) -> None:
 
 
 def test_a_clean_message_cleans_like_a_file_line(spark: SparkSession) -> None:
-    """after the three columns, the folder's cleaning runs unchanged."""
+    """After the three columns, the folder's cleaning runs unchanged."""
     rows = spark.createDataFrame([message(LINE.encode(), [])], MESSAGE_SCHEMA)
     got = clean_lines(rows.select(*message_columns()), 30).collect()[0]
     assert got["reason"] is None
@@ -67,7 +67,7 @@ def test_a_clean_message_cleans_like_a_file_line(spark: SparkSession) -> None:
 
 
 def test_topic_options_read_from_the_start_and_fail_on_loss() -> None:
-    """a new checkpoint starts at the oldest kept message; lost messages stop the job."""
+    """A new checkpoint starts at the oldest kept message; lost messages stop the job."""
     options = topic_options(TopicSettings("redpanda:9092", "shopper-events", 5000, ""))
     assert options["startingOffsets"] == "earliest"
     assert options["failOnDataLoss"] == "true"
@@ -78,7 +78,7 @@ def test_topic_options_read_from_the_start_and_fail_on_loss() -> None:
 def test_the_job_reads_the_source_its_name_says(
     spark: SparkSession, tmp_path: Path, stream: str
 ) -> None:
-    """both readers hand the cleaning the same three columns; only the reader changes."""
+    """Both readers hand the cleaning the same three columns; only the reader changes."""
     settings = Settings(tmp_path, tmp_path, stream, "scoreboard_v3", 5, 50, 30)
     lines = read_source(spark, settings)
     assert lines.isStreaming
@@ -87,7 +87,7 @@ def test_the_job_reads_the_source_its_name_says(
 
 @pytest.mark.usefixtures("test_schema")
 def test_a_topic_batch_records_where_it_ends(spark: SparkSession, tmp_path: Path) -> None:
-    """the writer takes the batch's end from spark's plan and keeps it with the batch."""
+    """The writer takes the batch's end from Spark's plan and keeps it with the batch."""
     settings = Settings(tmp_path, tmp_path, "kafka_t", "scoreboard_v3", 5, 50, 30)
     write_plan(settings.checkpoint_path, 0, '{"shopper-events":{"0":1,"1":0}}')
     rows = spark.createDataFrame([message(LINE.encode(), [])], MESSAGE_SCHEMA)
@@ -99,7 +99,7 @@ def test_a_topic_batch_records_where_it_ends(spark: SparkSession, tmp_path: Path
 def test_a_resumed_stream_starts_at_the_old_position(
     spark: SparkSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """with RESUME_FROM, the new stream's start is the old one's position, recorded at once."""
+    """With RESUME_FROM, the new stream's start is the old one's position, recorded at once."""
     write_batch([stage_row()], 0, "kafka_old", positions=[("shopper-events", 0, 5)])
     monkeypatch.setenv("RESUME_FROM", "kafka_old")
     settings = Settings(tmp_path, tmp_path, "kafka_new", "scoreboard_v3", 5, 50, 30)

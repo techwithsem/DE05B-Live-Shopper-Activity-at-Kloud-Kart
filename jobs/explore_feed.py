@@ -1,8 +1,8 @@
-"""profile the raw feed as plain text, to find every problem before trusting any of it.
+"""Profile the raw feed as plain text, to find every problem before trusting any of it.
 
-it reads every landed file, archived ones too, with python's csv module and prints markdown
-tables. nothing is cleaned and nothing is changed: the files are evidence. it needs no
-spark, so it runs on the host:
+It reads every landed file, archived ones too, with Python's CSV module and prints markdown
+tables. Nothing is cleaned and nothing is changed: the files are evidence. It needs no
+Spark, so it runs on the host:
     .venv/Scripts/python.exe jobs/explore_feed.py landing > docs/evidence/feed_profile.md
 """
 
@@ -28,7 +28,7 @@ from kloudkart.schema import (
 
 COLUMN = {name: index for index, name in enumerate(FEED_COLUMNS)}
 
-# the shapes event_time comes in; anything else is listed as it is
+# The shapes event_time comes in; anything else is listed as it is
 TIME_SHAPES = (
     ("yyyy-mm-dd hh:mm:ss", re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")),
     ("iso with +00:00", re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00$")),
@@ -43,7 +43,7 @@ TIME_LAYOUTS = {
 PLAIN_NUMBER = re.compile(r"^\d{1,9}(\.\d{1,2})?$")
 FILE_STAMP = re.compile(r"_(\d{8}T\d{6})\.csv$")
 
-# lateness buckets in seconds: (label, upper limit)
+# Lateness buckets in seconds: (label, upper limit)
 LATENESS_BUCKETS = (
     ("in the future", 0),
     ("0 to 30 s", 30),
@@ -54,33 +54,33 @@ LATENESS_BUCKETS = (
     ("over 31 h", sys.maxsize),
 )
 RUN_GAP_SECONDS = 30
-# a real catalogue item turns up again and again; a typo or a made-up id rarely does
+# A real catalogue item turns up again and again; a typo or a made-up id rarely does
 CATALOGUE_MIN_SIGHTINGS = 10
 WIDE_FILE = len(FEED_COLUMNS) + 1
 
 
 @dataclass(frozen=True)
 class Line:
-    """one data line of one file, split into fields."""
+    """One data line of one file, split into fields."""
 
     file: str
     landed: datetime
     fields: tuple[str, ...]
 
     def get(self, column: str) -> str:
-        """the value of a column, or an empty string when the line was cut short."""
+        """The value of a column, or an empty string when the line was cut short."""
         index = COLUMN[column]
         return self.fields[index] if index < len(self.fields) else ""
 
     @property
     def content(self) -> tuple[str, ...]:
-        """everything the line says except its event_id and any extra column."""
+        """Everything the line says except its event_id and any extra column."""
         return self.fields[1 : len(FEED_COLUMNS)]
 
 
 @dataclass(frozen=True)
 class FeedFile:
-    """one landed file: its name, landing time, header and data lines."""
+    """One landed file: its name, landing time, header and data lines."""
 
     name: str
     landed: datetime
@@ -92,7 +92,7 @@ class FeedFile:
 
 @dataclass
 class Table:
-    """one section of the report."""
+    """One section of the report."""
 
     title: str
     columns: tuple[str, ...]
@@ -101,7 +101,7 @@ class Table:
 
 
 def read_file(path: Path) -> FeedFile:
-    """read one file exactly as it is on disk."""
+    """Read one file exactly as it is on disk."""
     text = path.read_text(encoding="utf-8")
     landed = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
     rows = [tuple(row) for row in csv.reader(text.splitlines())]
@@ -114,18 +114,18 @@ def read_file(path: Path) -> FeedFile:
 
 
 def read_feed(folder: Path) -> list[FeedFile]:
-    """read every feed file under the folder, oldest landing first."""
+    """Read every feed file under the folder, oldest landing first."""
     files = [read_file(path) for path in folder.rglob("events_*.csv")]
     return sorted(files, key=lambda feed_file: (feed_file.landed, feed_file.name))
 
 
 def all_lines(files: list[FeedFile]) -> list[Line]:
-    """every data line of every file, in landing order."""
+    """Every data line of every file, in landing order."""
     return [line for feed_file in files for line in feed_file.lines]
 
 
 def time_shape(value: str) -> str:
-    """name the shape of an event_time value."""
+    """Name the shape of an event_time value."""
     for name, pattern in TIME_SHAPES:
         if pattern.match(value):
             return name
@@ -133,7 +133,7 @@ def time_shape(value: str) -> str:
 
 
 def parse_time(value: str) -> datetime | None:
-    """read an event_time as utc the way the pipeline does; unreadable values give none."""
+    """Read an event_time as UTC the way the pipeline does; unreadable values give None."""
     shape = time_shape(value)
     try:
         if shape == "epoch milliseconds":
@@ -145,7 +145,7 @@ def parse_time(value: str) -> datetime | None:
 
 
 def split_runs(files: list[FeedFile]) -> list[list[FeedFile]]:
-    """group files into generator runs: a quiet gap of more than 30 s starts a new run."""
+    """Group files into generator runs: a quiet gap of more than 30 s starts a new run."""
     runs: list[list[FeedFile]] = []
     for feed_file in files:
         gap = (feed_file.landed - runs[-1][-1].landed).total_seconds() if runs else None
@@ -156,7 +156,7 @@ def split_runs(files: list[FeedFile]) -> list[list[FeedFile]]:
 
 
 def runs_table(files: list[FeedFile]) -> Table:
-    """files, rows and events per second for each generator run."""
+    """Files, rows and events per second for each generator run."""
     table = Table(
         "Runs (files grouped by landing time)",
         ("run", "first file", "last file", "files", "data lines", "seconds", "events/s"),
@@ -172,7 +172,7 @@ def runs_table(files: list[FeedFile]) -> Table:
 
 
 def file_shape_table(files: list[FeedFile]) -> Table:
-    """how many files have a header, an extra column, or repeat an earlier file exactly."""
+    """How many files have a header, an extra column, or repeat an earlier file exactly."""
     seen: set[str] = set()
     copies = 0
     for feed_file in files:
@@ -189,18 +189,18 @@ def file_shape_table(files: list[FeedFile]) -> Table:
 
 
 def counter_table(title: str, counts: Counter[str], label: str = "value") -> Table:
-    """a two-column table from a counter, most common first."""
+    """A two-column table from a counter, most common first."""
     rows: list[tuple[object, ...]] = [(repr(key), count) for key, count in counts.most_common()]
     return Table(title, (label, "lines"), rows)
 
 
 def column_counts(lines: list[Line], column: str) -> Counter[str]:
-    """count every distinct value of one column."""
+    """Count every distinct value of one column."""
     return Counter(line.get(column) for line in lines)
 
 
 def blanks_table(lines: list[Line]) -> Table:
-    """how many complete lines leave each column empty."""
+    """How many complete lines leave each column empty."""
     complete = [line for line in lines if len(line.fields) >= len(FEED_COLUMNS)]
     table = Table("Empty values (complete lines only)", ("column", "empty", "share"))
     for column in FEED_COLUMNS:
@@ -210,7 +210,7 @@ def blanks_table(lines: list[Line]) -> Table:
 
 
 def time_shape_table(lines: list[Line]) -> Table:
-    """how event_time is written, and which values cannot be read at all."""
+    """How event_time is written, and which values cannot be read at all."""
     counts = Counter(time_shape(line.get("event_time")) for line in lines)
     unreadable = sum(parse_time(line.get("event_time")) is None for line in lines)
     table = counter_table("event_time shapes", counts, "shape")
@@ -219,18 +219,18 @@ def time_shape_table(lines: list[Line]) -> Table:
 
 
 def lateness_seconds(line: Line) -> float | None:
-    """seconds between the event and its file landing; none when the time is unreadable."""
+    """Seconds between the event and its file landing; None when the time is unreadable."""
     moment = parse_time(line.get("event_time"))
     return None if moment is None else (line.landed - moment).total_seconds()
 
 
 def bucket(seconds: float) -> str:
-    """the lateness bucket a number of seconds falls in."""
+    """The lateness bucket a number of seconds falls in."""
     return next(label for label, limit in LATENESS_BUCKETS if seconds < limit)
 
 
 def lateness_table(lines: list[Line]) -> Table:
-    """how late events arrive: file landing time minus event time."""
+    """How late events arrive: file landing time minus event time."""
     counts: Counter[str] = Counter()
     for line in lines:
         seconds = lateness_seconds(line)
@@ -241,7 +241,7 @@ def lateness_table(lines: list[Line]) -> Table:
 
 
 def lateness_by_shape_table(lines: list[Line]) -> Table:
-    """median lateness per time shape; a shape off by hours points at a time-zone mistake."""
+    """Median lateness per time shape; a shape off by hours points at a time-zone mistake."""
     seconds_by_shape: defaultdict[str, list[float]] = defaultdict(list)
     for line in lines:
         seconds = lateness_seconds(line)
@@ -254,7 +254,7 @@ def lateness_by_shape_table(lines: list[Line]) -> Table:
 
 
 def price_table(lines: list[Line]) -> Table:
-    """price values that are not plain numbers, and how many products carry each one."""
+    """Price values that are not plain numbers, and how many products carry each one."""
     products: defaultdict[str, set[str]] = defaultdict(set)
     for line in lines:
         price = line.get("unit_price")
@@ -268,7 +268,7 @@ def price_table(lines: list[Line]) -> Table:
 
 
 def price_per_product_table(lines: list[Line]) -> Table:
-    """how many different cedi prices each product carries."""
+    """How many different cedi prices each product carries."""
     prices: defaultdict[str, set[str]] = defaultdict(set)
     for line in lines:
         price = line.get("unit_price").strip()
@@ -281,7 +281,7 @@ def price_per_product_table(lines: list[Line]) -> Table:
 
 
 def product_group(product_id: str, sightings: int) -> str:
-    """the group a product id falls in: empty, seen often, or seen rarely."""
+    """The group a product id falls in: empty, seen often, or seen rarely."""
     if not product_id.strip():
         return "empty"
     return (
@@ -290,7 +290,7 @@ def product_group(product_id: str, sightings: int) -> str:
 
 
 def product_table(lines: list[Line]) -> Table:
-    """product ids by how often they appear; real catalogue items appear many times."""
+    """Product ids by how often they appear; real catalogue items appear many times."""
     counts = column_counts(lines, "product_id")
     groups: defaultdict[str, list[str]] = defaultdict(list)
     for product_id, sightings in counts.items():
@@ -304,7 +304,7 @@ def product_table(lines: list[Line]) -> Table:
 
 
 def event_id_table(lines: list[Line]) -> Table:
-    """repeats of event_id: inside a file, across files, same content or different."""
+    """Repeats of event_id: inside a file, across files, same content or different."""
     first_seen: dict[str, Line] = {}
     counts: Counter[str] = Counter()
     for line in lines:
@@ -320,7 +320,7 @@ def event_id_table(lines: list[Line]) -> Table:
 
 
 def reused_id_table(lines: list[Line]) -> Table:
-    """for a repeated id with different content: is the line a copy of another line in its file."""
+    """For a repeated id with different content: is the line a copy of another line in its file."""
     first_seen: dict[str, Line] = {}
     by_file: defaultdict[str, Counter[tuple[str, ...]]] = defaultdict(Counter)
     for line in lines:
@@ -335,12 +335,12 @@ def reused_id_table(lines: list[Line]) -> Table:
 
 
 def canonical(value: str) -> str:
-    """the clean event name, or the raw value when it is unknown."""
+    """The clean event name, or the raw value when it is unknown."""
     return EVENT_TYPE_SPELLINGS.get(value.strip().lower(), value)
 
 
 def funnel_table(lines: list[Line]) -> Table:
-    """for each purchase-like spelling, what the same session did just before it."""
+    """For each purchase-like spelling, what the same session did just before it."""
     sessions: defaultdict[str, list[tuple[datetime, str]]] = defaultdict(list)
     for line in lines:
         moment = parse_time(line.get("event_time"))
@@ -356,7 +356,7 @@ def funnel_table(lines: list[Line]) -> Table:
 
 
 def category_table(lines: list[Line]) -> Table:
-    """every category spelling and what it is mapped to."""
+    """Every category spelling and what it is mapped to."""
     counts = column_counts(lines, "category")
     table = Table("category spellings", ("value", "lines", "maps to"))
     for value, count in counts.most_common():
@@ -365,7 +365,7 @@ def category_table(lines: list[Line]) -> Table:
 
 
 def guest_table(lines: list[Line]) -> Table:
-    """sessions with no customer_id, and whether a session ever mixes the two."""
+    """Sessions with no customer_id, and whether a session ever mixes the two."""
     customers: defaultdict[str, set[bool]] = defaultdict(set)
     for line in lines:
         if line.get("session_id"):
@@ -378,7 +378,7 @@ def guest_table(lines: list[Line]) -> Table:
 
 
 def quantity_table(lines: list[Line]) -> Table:
-    """quantity values per clean event type."""
+    """Quantity values per clean event type."""
     counts = Counter(
         f"{canonical(line.get('event_type'))}: {line.get('quantity')}" for line in lines
     )
@@ -386,7 +386,7 @@ def quantity_table(lines: list[Line]) -> Table:
 
 
 def file_clock_table(files: list[FeedFile]) -> Table:
-    """the time stamped in each file name against the file's landing time."""
+    """The time stamped in each file name against the file's landing time."""
     offsets: Counter[int] = Counter()
     for feed_file in files:
         stamp = FILE_STAMP.search(feed_file.name)
@@ -400,7 +400,7 @@ def file_clock_table(files: list[FeedFile]) -> Table:
 
 
 def render(table: Table) -> str:
-    """turn a table into markdown."""
+    """Turn a table into markdown."""
     head = "| " + " | ".join(table.columns) + " |"
     rule = "|" + "|".join("---" for _ in table.columns) + "|"
     body = ["| " + " | ".join(str(cell) for cell in row) + " |" for row in table.rows]
@@ -409,7 +409,7 @@ def render(table: Table) -> str:
 
 
 def first_copies(files: list[FeedFile]) -> list[FeedFile]:
-    """files minus byte-for-byte copies of earlier files (a re-upload), oldest first."""
+    """Files minus byte-for-byte copies of earlier files (a re-upload), oldest first."""
     seen: set[str] = set()
     kept = []
     for feed_file in files:
@@ -420,13 +420,13 @@ def first_copies(files: list[FeedFile]) -> list[FeedFile]:
 
 
 def build_report(files: list[FeedFile]) -> list[Table]:
-    """every section of the profile, in reading order.
+    """Every section of the profile, in reading order.
 
-    re-uploaded copies would count every value twice and look hours late, so the value
+    Re-uploaded copies would count every value twice and look hours late, so the value
     tables use each file's first copy only; the repeat tables use every file.
 
     Returns:
-        the markdown of each section, in the order the profile prints them.
+        The markdown of each section, in the order the profile prints them.
     """
     every_line = all_lines(files)
     lines = all_lines(first_copies(files))
@@ -457,7 +457,7 @@ def build_report(files: list[FeedFile]) -> list[Table]:
 
 
 def main(argv: list[str]) -> int:
-    """profile the folder named on the command line and print the report."""
+    """Profile the folder named on the command line and print the report."""
     if len(argv) != 1:
         sys.stderr.write("usage: explore_feed.py <landing folder>\n")
         return 2

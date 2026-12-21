@@ -1,7 +1,7 @@
--- drill 2, 20 dec 2026: nana asked for the scoreboard per device as well as per category,
--- and for the units bought, not only the number of purchases. the old table cannot hold
--- that shape, so the live scoreboard moved here. the rule is in kloudkart/scoreboard.py.
--- scoreboard (001) and scoreboard_v2 keep the old shape and stopped moving at the switch.
+-- Drill 2, 20 Dec 2026: Nana asked for the scoreboard per device as well as per category,
+-- and for the units bought, not only the number of purchases. The old table cannot hold
+-- that shape, so the live scoreboard moved here. The rule is in kloudkart/scoreboard.py.
+-- The scoreboard table (001) and scoreboard_v2 keep the old shape and stopped moving at the switch.
 CREATE TABLE IF NOT EXISTS scoreboard_v3 (
     event_minute timestamptz NOT NULL,
     category text NOT NULL,

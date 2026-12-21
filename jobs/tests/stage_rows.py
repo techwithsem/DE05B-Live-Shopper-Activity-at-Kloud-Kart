@@ -1,4 +1,4 @@
-"""staged rows for the database tests, as spark would hand them to the batch writer."""
+"""Staged rows for the database tests, as Spark would hand them to the batch writer."""
 
 from __future__ import annotations
 
@@ -29,6 +29,6 @@ BASE = {
 
 
 def stage_row(**changes: str | None) -> Row:
-    """one staged row, as spark would hand it over, with a few values changed."""
+    """One staged row, as Spark would hand it over, with a few values changed."""
     values = {**BASE, **changes}
     return tuple(values[name] for name in STAGE_COLUMN_NAMES)

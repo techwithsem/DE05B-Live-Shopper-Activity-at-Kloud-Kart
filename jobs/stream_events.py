@@ -1,11 +1,11 @@
-"""the streaming job: pick up every new feed file and keep postgresql up to date.
+"""The streaming job: pick up every new feed file and keep PostgreSQL up to date.
 
-run it inside the spark container, where the PG* variables are already set:
+Run it inside the Spark container, where the PG* variables are already set:
     docker compose exec spark spark-submit --master "local[2]" /opt/kloudkart/jobs/stream_events.py
-settings such as STREAM_NAME or TRIGGER_SECONDS are passed with "docker compose exec -e".
-a stream named kafka_... (STREAM_NAME=kafka_v1) reads the kafka-api topic instead of the
+Settings such as STREAM_NAME or TRIGGER_SECONDS are passed with "docker compose exec -e".
+A stream named kafka_... (STREAM_NAME=kafka_v1) reads the Kafka-API topic instead of the
 folder (runbook, section 9); only the reader changes.
-to stop it cleanly between two batches, create its stop file (docs/runbook.md):
+To stop it cleanly between two batches, create its stop file (docs/runbook.md):
     docker compose exec spark touch /opt/kloudkart/checkpoints/events_v3.stop
 """
 
@@ -42,16 +42,16 @@ SELECT coalesce(max(batch_id), -1) FROM processed_batches WHERE stream_name = %(
 
 
 def refuse_stale_checkpoint(settings: Settings) -> None:
-    """stop if the database has claimed a batch that the checkpoint never planned.
+    """Stop if the database has claimed a batch that the checkpoint never planned.
 
-    spark plans a batch in its checkpoint before the batch can be claimed, so a correct
-    checkpoint is never behind the database. one that is behind was lost, or restored from
-    an old copy: spark would number its batches from there again, the batch claim would take
+    Spark plans a batch in its checkpoint before the batch can be claimed, so a correct
+    checkpoint is never behind the database. One that is behind was lost, or restored from
+    an old copy: Spark would number its batches from there again, the batch claim would take
     each one for a batch already applied and skip it, and new files would be archived unread.
-    a new stream name starts cleanly instead (docs/runbook.md, drill 2).
+    A new stream name starts cleanly instead (docs/runbook.md, drill 2).
 
     Raises:
-        RuntimeError: the database is ahead of the checkpoint.
+        RuntimeError: The database is ahead of the checkpoint.
     """
     planned = last_planned_batch(settings.checkpoint_path)
     with connect() as conn:
@@ -67,21 +67,21 @@ def refuse_stale_checkpoint(settings: Settings) -> None:
 
 
 def read_landing(spark: SparkSession, settings: Settings) -> DataFrame:
-    """watch the landing folder; every line of every new file becomes one row.
+    """Watch the landing folder; every line of every new file becomes one row.
 
-    the files are read as plain text, not as csv, so a file with no header keeps its first
+    The files are read as plain text, not as CSV, so a file with no header keeps its first
     row and every rejected row keeps its exact text for the quarantine.
 
     Returns:
-        a streaming frame with the columns raw_line, file_name and landed_at.
+        A streaming frame with the columns raw_line, file_name and landed_at.
     """
     return (
         spark.readStream.format("text")
         .option("maxFilesPerTrigger", settings.max_files_per_trigger)
-        # processed files are moved, never deleted: the feed is evidence
+        # Processed files are moved, never deleted: the feed is evidence
         .option("cleanSource", "archive")
         .option("sourceArchiveDir", str(settings.archive_dir))
-        # a file pattern, not the bare folder: spark only accepts an archive inside the
+        # A file pattern, not the bare folder: Spark only accepts an archive inside the
         # landing folder when the archive cannot match what it watches
         .load(str(settings.landing_dir / SPARK_FILE_GLOB))
         .select(
@@ -93,15 +93,15 @@ def read_landing(spark: SparkSession, settings: Settings) -> DataFrame:
 
 
 def read_topic(spark: SparkSession, settings: Settings) -> DataFrame:
-    """follow the topic; every message becomes one row, shaped like a line from a file.
+    """Follow the topic; every message becomes one row, shaped like a line from a file.
 
-    spark keeps its position in the topic, an offset per partition, in the checkpoint, and
-    each batch also records it in the database. with RESUME_FROM, a new stream starts at
-    the position an old stream recorded; spark uses a starting position only while the
+    Spark keeps its position in the topic, an offset per partition, in the checkpoint, and
+    each batch also records it in the database. With RESUME_FROM, a new stream starts at
+    the position an old stream recorded; Spark uses a starting position only while the
     checkpoint is empty, so a restart always carries on from the checkpoint.
 
     Returns:
-        a streaming frame with the same three columns read_landing gives.
+        A streaming frame with the same three columns read_landing gives.
     """
     topic = load_topic_settings()
     options = topic_options(topic)
@@ -119,20 +119,20 @@ def read_topic(spark: SparkSession, settings: Settings) -> DataFrame:
 
 
 def read_source(spark: SparkSession, settings: Settings) -> DataFrame:
-    """read the feed from the folder, or from the topic for a stream named kafka_..."""
+    """Read the feed from the folder, or from the topic for a stream named kafka_..."""
     if settings.source == "kafka":
         return read_topic(spark, settings)
     return read_landing(spark, settings)
 
 
 def batch_writer(settings: Settings) -> Callable[[DataFrame, int], None]:
-    """build the function spark calls once for every micro-batch."""
+    """Build the function Spark calls once for every micro-batch."""
 
     def write(batch: DataFrame, batch_id: int) -> None:
-        """bring the batch to the driver as text and write it in one transaction.
+        """Bring the batch to the driver as text and write it in one transaction.
 
-        a topic batch also records where it ends in each partition, read from the plan
-        spark wrote before running it, so a replay records the same numbers.
+        A topic batch also records where it ends in each partition, read from the plan
+        Spark wrote before running it, so a replay records the same numbers.
         """
         rows = [tuple(row) for row in as_text(batch, STAGE_COLUMN_NAMES).collect()]
         positions = (
@@ -146,10 +146,10 @@ def batch_writer(settings: Settings) -> Callable[[DataFrame, int], None]:
 
 
 def run_until_stopped(query: StreamingQuery, stop_file: Path) -> None:
-    """wait on the stream; once the stop file appears, stop it while no batch is running.
+    """Wait on the stream; once the stop file appears, stop it while no batch is running.
 
-    if a batch starts in the instant between the check and the stop, its transaction rolls
-    back and spark runs it again on the next start, so even that case loses nothing.
+    If a batch starts in the instant between the check and the stop, its transaction rolls
+    back and Spark runs it again on the next start, so even that case loses nothing.
     """
     while not query.awaitTermination(STOP_CHECK_SECONDS):
         if stop_file.exists() and not query.status["isTriggerActive"]:
@@ -160,11 +160,11 @@ def run_until_stopped(query: StreamingQuery, stop_file: Path) -> None:
 
 
 def main() -> None:
-    """create the tables, then run the stream until it is stopped."""
+    """Create the tables, then run the stream until it is stopped."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     settings = load_settings()
     if settings.stop_file.exists():
-        # left over from an earlier stop; keeping it would stop this run at once
+        # Left over from an earlier stop; keeping it would stop this run at once
         LOG.info("removing an old stop file, %s", settings.stop_file)
         settings.stop_file.unlink()
     create_tables()

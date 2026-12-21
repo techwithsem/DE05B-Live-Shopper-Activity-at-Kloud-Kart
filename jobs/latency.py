@@ -1,7 +1,7 @@
-"""landed-to-queryable time per file for one stream: median, 95th percentile and worst.
+"""Landed-to-queryable time per file for one stream: median, 95th percentile and worst.
 
 "landed" is the file's modification time; "queryable" is the moment its batch committed.
-give an optional utc time window to measure one run only. run it in the container:
+Give an optional UTC time window to measure one run only. Run it in the container:
     docker compose exec spark python3 /opt/kloudkart/jobs/latency.py events_v1 <since> <until>
 """
 
@@ -33,7 +33,7 @@ USAGE = "usage: latency.py <stream name> [since] [until]   (times in iso format,
 
 
 def describe(stream: str, window: tuple[str, str], row: tuple[object, ...]) -> str:
-    """the summary lines for one stream and window."""
+    """The summary lines for one stream and window."""
     files, median, p95, worst, over = row
     verdict = "held" if over == 0 else "did NOT hold"
     return (
@@ -44,7 +44,7 @@ def describe(stream: str, window: tuple[str, str], row: tuple[object, ...]) -> s
 
 
 def main(argv: list[str]) -> int:
-    """print the latency summary for a stream, over an optional window."""
+    """Print the latency summary for a stream, over an optional window."""
     if not 1 <= len(argv) <= 3:  # noqa: PLR2004 - a stream name and up to two times
         sys.stderr.write(USAGE)
         return 2

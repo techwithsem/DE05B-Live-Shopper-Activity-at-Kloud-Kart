@@ -1,5 +1,5 @@
-# every push and pull request runs the same checks as the local pre-commit hook, then the
-# spark and database tests inside the lab's own spark image.
+# Every push and pull request runs the same checks as the local pre-commit hook, then the
+# Spark and database tests inside the lab's own Spark image.
 name: checks
 
 on:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   checkers:
-    # windows, because the hook entries call ./.venv/Scripts/python.exe, as on the laptop
+    # Windows, because the hook entries call ./.venv/Scripts/python.exe, as on the laptop
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -22,21 +22,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-      - name: install the checkers into .venv
+      - name: Install the checkers into .venv
         shell: bash
         run: |
           python -m venv .venv
           ./.venv/Scripts/python.exe -m pip install -q -r requirements-dev.txt
-          ./.venv/Scripts/python.exe -m pip install -q --no-deps pyspark-client==4.1.4
-      - name: run every pre-commit checker on every file
+          ./.venv/Scripts/python.exe -m pip install -q --no-deps -r requirements-spark-typing.txt
+      - name: Run every pre-commit checker on every file
         shell: bash
         run: ./.venv/Scripts/pre-commit.exe run --all-files --show-diff-on-failure
-      - name: check the pinned tools for known vulnerabilities
+      - name: Check the pinned tools for known vulnerabilities
         shell: bash
         run: ./.venv/Scripts/python.exe -m pip_audit -r requirements-dev.txt
-      - name: check the alert image's pinned package for known vulnerabilities
+      - name: Check the alert image's pinned package for known vulnerabilities
         shell: bash
         run: ./.venv/Scripts/python.exe -m pip_audit --require-hashes -r alert/requirements.txt
+      - name: Check the type checker's Spark code and the container's test tools
+        shell: bash
+        run: >-
+          ./.venv/Scripts/python.exe -m pip_audit --no-deps
+          -r requirements-spark-typing.txt -r jobs/tests/requirements.txt
 
   container-tests:
     runs-on: ubuntu-latest
@@ -45,26 +50,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: make a throwaway .env with a random password for this run only
+      - name: Make a throwaway .env with a random password for this run only
         run: |
-          cp "resources Module 05/resources Module 5B/.env.example" .env
+          cp .env.example .env
           password="$(openssl rand -hex 24)"
           echo "::add-mask::${password}"
           sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=${password}/" .env
           sed -i "s/^PGPASSWORD=.*/PGPASSWORD=${password}/" .env
           mkdir -p landing checkpoints
-      - name: build the lab's spark image
+      - name: Build the lab's Spark image
         run: docker compose build spark
-      - name: build the alert's image on top of it
+      - name: Build the alert's image on top of it
         run: docker compose --profile alerts build freshness_alert
-      - name: start postgresql
+      - name: Start PostgreSQL
         run: docker compose up -d --wait db
-      - name: run the spark and database tests in the container
+      - name: Run the Spark and database tests in the container
         run: >-
           docker compose run --rm --no-deps -T -e HOME=/tmp spark bash -c
-          'pip install -q --user pytest==9.2.0 kafka-python==3.0.11 &&
+          'python3 -m pip install -q --user --no-warn-script-location -r /opt/kloudkart/jobs/tests/requirements.txt &&
           export PYTHONPATH=/opt/spark/python:$(ls /opt/spark/python/lib/py4j-*.zip):$PYTHONPATH &&
           cd /opt/kloudkart/jobs && python3 -m pytest -q -p no:cacheprovider tests'
-      - name: stop the containers
+      - name: Stop the containers
         if: always()
         run: docker compose down

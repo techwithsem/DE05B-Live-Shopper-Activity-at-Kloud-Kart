@@ -1,4 +1,5 @@
-# the alert's only package beyond the spark image, pinned to one file by its hash.
-# to update: change the version and take the wheel's sha256 from pypi.org/project/kafka-python
+# kafka-python, pinned to one file by its hash: the alert's only package beyond the Spark
+# image, and the client the generator needs on the host for --sink kafka (README).
+# To update: change the version and take the wheel's sha256 from pypi.org/project/kafka-python
 kafka-python==3.0.11 \
     --hash=sha256:9d10cab4e11e02545d82c7e5af5702da5aa46dd4eccd11ad92a50bf6dbbecd14

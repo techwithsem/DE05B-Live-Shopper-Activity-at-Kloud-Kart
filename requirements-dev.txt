@@ -1,9 +1,9 @@
-# tools for checking the code on the host; the pipeline itself runs in the docker image.
-# install with:
+# Tools for checking the code on the host; the pipeline itself runs in the Docker image.
+# Install with:
 #   python -m pip install -r requirements-dev.txt
-#   python -m pip install --no-deps pyspark-client==4.1.4
-# the second line gives the type checker spark's code without its large extras;
-# spark itself only ever runs inside the container.
+#   python -m pip install --no-deps -r requirements-spark-typing.txt
+# The second file gives the type checker Spark's code without its large extras;
+# Spark itself only ever runs inside the container.
 pytest==9.2.0
 ruff==0.17.7
 pylint==4.2.0
@@ -17,5 +17,5 @@ pre_commit==4.7.0
 pip-audit==2.10.1
 sqlfluff==4.6.1
 psycopg[binary]==3.3.6
-# the alert's topic client (alert/requirements.txt pins the same version by hash)
+# The alert's topic client (alert/requirements.txt pins the same version by hash)
 kafka-python==3.0.11
